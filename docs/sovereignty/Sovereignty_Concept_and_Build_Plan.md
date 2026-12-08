@@ -118,7 +118,7 @@ A Wyoming LLC removes state income tax only for income Wyoming would have taxed;
 - **Jamaican-resident members:** a US trust stays a US (domestic) trust only if US persons control all substantial decisions ([eCFR §301.7701-7](https://www.ecfr.gov/current/title-26/chapter-I/subchapter-F/part-301/subpart-ECFR5ffaf3310af6b61/section-301.7701-7)); with a Jamaican trustee it becomes a foreign trust with heavy US reporting. Jamaican assets therefore sit in a Jamaican trust or company; US businesses are held directly or by a US trust with a US trustee.
 - **Dual residents:** pick the trust's country by who will be trustee; Sovereignty records both and flags the reporting.
 
-&#91;embedded content: member → trust → holding LLC → operating LLCs, mirrored on-chain\]
+![Member → living trust → holding LLC → operating LLCs, mirrored on-chain](images/entity-structure.png)
 
 The trust sits between the member and every company, so control passes to the successor trustee without touching the companies; the chain keeps one record per entity in the same tree.
 
@@ -318,7 +318,7 @@ Fiat enters and leaves through licensed physical exchanges and partner-issued ca
 
 Sovereignty starts as contracts on an existing chain and later becomes its own Rust appchain on Polkadot SDK, with each feature as a module behind one KYC registry.
 
-&#91;embedded content: Sovereignty architecture · apps, chain modules, outside partners\]
+![Sovereignty architecture: apps, chain modules, outside partners](images/architecture.png)
 
 Apps and exchanges sit above the chain; card partners, bridges and the legal entities connect below it, and every module checks the KYC registry before moving a token.
 
