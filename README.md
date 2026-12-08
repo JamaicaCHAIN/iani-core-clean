@@ -3,7 +3,10 @@ Private currency &amp; smart contract system for AI agent work &amp; interface f
 
 ## Docs
 
-**Current specification**
+**Latest revised concept**
+- [Sovereignty: Concept & Build Plan (Dec 5, 2026)](docs/sovereignty/Sovereignty_Concept_and_Build_Plan.md)
+
+**Technical specification (Nov 25, 2026)**
 - [Technical Specification v0.1 (Markdown)](docs/specification/JAMAICACHAIN_Technical_Specification.md), also as [.docx](docs/specification/JAMAICACHAIN_Technical_Specification.docx)
 - [Whitepaper (PDF)](docs/specification/JAMAICACHAIN_Whitepaper.pdf)
 
