@@ -3,9 +3,14 @@ Private currency &amp; smart contract system for AI agent work &amp; interface f
 
 ## Docs
 
-- [White Paper](docs/jamaicachain-whitepaper.html)
-- [Appendix](docs/jamaicachain-appendix.html)
-- [Growth Strategy](docs/jamaicachain-growth.html)
-- [Docs index](docs/index.html)
+**Current specification**
+- [Technical Specification v0.1 (Markdown)](docs/specification/JAMAICACHAIN_Technical_Specification.md), also as [.docx](docs/specification/JAMAICACHAIN_Technical_Specification.docx)
+- [Whitepaper (PDF)](docs/specification/JAMAICACHAIN_Whitepaper.pdf)
 
-Imported from ethanrxla/JamaicaChain-WhitePaper.
+**Original manifesto docs** (earlier blockchain-based concept, kept for history)
+- [Genesis Block](docs/original-manifesto/genesis-block.md)
+- [White Paper](docs/original-manifesto/jamaicachain-whitepaper.html), [Appendix](docs/original-manifesto/jamaicachain-appendix.html), [Growth Strategy](docs/original-manifesto/jamaicachain-growth.html), [index](docs/original-manifesto/index.html)
+
+**Notes**
+- [JAMAICACHAIN notes](docs/notes/jamaicachain-todo.md)
+- [JamWallet](docs/notes/jamwallet.md)
