@@ -39,6 +39,7 @@ Each one can still change before a public network exists. After that, changing a
 | 29 | Mining rewards, seller payouts, refunds and failed purchases are held on the chain under a key until their owner collects them as a private coin. | Chosen by the owner on December 24, 2026. The chain cannot make a private coin for someone who is offline or unknown, and a private coin cannot be made to wait 100 blocks. One rule covers every case. The cost is that the amount, but not the owner behind a one-time key, is visible until it is collected. |
 | 30 | Nodes find each other the way Bitcoin's do: built-in seeds, DNS seeds, asking peers, and remembering peers between runs. A node can also ask the router to open its port, but only when told to. | The owner asked for Bitcoin's methods on December 24, 2026. Bitcoin opens the port by default. This node is not audited, so the person running it decides. |
 | 31 | LIGNUM is a separate product with its own closed-source repository. IANI stays open source, and publishes the bytes a wallet must produce. | Chosen by the owner on December 25, 2026, to keep the wallet and the network apart. |
+| 32 | Solana is one of the networks IANI learns from, above all for memecoins, which the goods token came from. It is an inspiration only: IANI does not run on Solana or depend on it. | The owner said on December 24, 2026 (Eastern time) that Solana may be the most important influence, and that the idea of a jerk chicken token came from memecoins. |
 
 ## Open
 
