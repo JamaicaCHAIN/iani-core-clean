@@ -39,6 +39,7 @@ Each one can still change before a public network exists. After that, changing a
 | 29 | Mining rewards, seller payouts, refunds and failed purchases are held on the chain under a key until their owner collects them as a private coin. | Chosen by the owner on December 24, 2026. The chain cannot make a private coin for someone who is offline or unknown, and a private coin cannot be made to wait 100 blocks. One rule covers every case. The cost is that the amount, but not the owner behind a one-time key, is visible until it is collected. |
 | 30 | Nodes find each other the way Bitcoin's do: built-in seeds, DNS seeds, asking peers, and remembering peers between runs. A node can also ask the router to open its port, but only when told to. | The owner asked for Bitcoin's methods on December 24, 2026. Bitcoin opens the port by default. This node is not audited, so the person running it decides. |
 | 31 | LIGNUM is a separate product with its own closed-source repository. IANI stays open source, and publishes the bytes a wallet must produce. | Chosen by the owner on December 25, 2026, to keep the wallet and the network apart. |
+| 36 | People can register an organization on the chain, and its name belongs to one organization at a time. | Chosen by the owner on December 25, 2026. Buyers go by the name, so one holder for each name makes copying a shop much harder. The cost is that someone can take a name before the business it belongs to, and nobody can undo that. A returnable deposit and yearly renewal limit it. |
 
 ## Open
 
@@ -58,3 +59,4 @@ Each one can still change before a public network exists. After that, changing a
 | M | How do goods tokens move privately? **Proposed:** start with a one-time key for each unit, and move to private assets once a reviewed design is live. | Public testnet |
 | N | How does someone pay in IANI inside an app built on Midnight? | Apps on Midnight |
 | O | Who runs the first nodes that anyone on the internet can reach, and who runs a DNS seed? **Proposed:** home computers of the first testers, then several run by independent people before a public network. The owner decided against a rented server on December 24, 2026, as not decentralized. | Public testnet |
+| P | How large is an organization's deposit, how long does its name last, and how long does it rest afterwards? **Proposed:** 100 IANI, a year and 90 days. The deposit has to be set again once IANI has a price. | Organizations |

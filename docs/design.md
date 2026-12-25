@@ -339,6 +339,48 @@ Sellers carry a risk too. IANI floats, so if its price falls, they still owe foo
 
 Trading goods tokens for IANI or for each other uses swap offers that complete in full or not at all (**Proposed**, milestone 4). Offers carry a price limit and a deadline, because a miner can see waiting transactions and choose their order [[20]](#references).
 
+### 5.6 Organizations
+
+An organization is a name on the chain, with an owner's key and the seller keys the owner let in. It can be a shop, a school, a church, a co-op or a club. A name belongs to one organization at a time (**Decided**). The rest of this section is **Proposed**, and none of it is built.
+
+Without it, a seller is only a key, and anyone can type any name into a listing. With it, a buyer can see that a listing comes from a key the organization chose.
+
+**What the chain records:** a number that is never used again, the name, the owner's key, up to 64 seller keys with the block each one joined, the deposit, and the block at which the name runs out. All of it is public. An organization's name is published by choice, so it is not the kind of personal name principle 7 keeps off the ledger. Wallets should warn people not to use their own full name or a home address.
+
+| Action | Signed by | What happens |
+|---|---|---|
+| Reserve | Future owner | Records a hash of the name, a random secret and the owner's key. Nobody can read the name yet |
+| Register | The same key | At least 5 blocks and at most 720 blocks later, shows the name and secret, and locks the deposit |
+| Invite, then accept | Owner, then the seller's key | The key joins. Both must sign, so an organization cannot claim a stranger's listings |
+| Remove, or leave | Owner, or the seller's key | The key is out at once |
+| Offer, then take over | Owner, then the new owner's key | The new key becomes the owner. Sellers stay |
+| Renew | Owner | The name runs for another term, counted from the old end |
+| Close | Owner | The deposit goes back to the owner, and the name rests |
+
+| Rule | Why |
+|---|---|
+| A name has 3 to 32 characters: `a` to `z`, `0` to `9`, and single dashes between them | No two alphabets, so no foreign letter can pass for another |
+| Two names count as the same if they differ only in dashes, or in `0` for `o`, or in `1` for `l` | `miss-p` and `missp` cannot be two shops |
+| No organization can be called `iani` | It is never mistaken for the network |
+| A key is the owner or a seller of one organization at most | A listing leads to one name |
+| The deposit is 100 IANI and is returned in full | Taking hundreds of names ties up money |
+| A name lasts 262,800 blocks, about a year, and can be renewed in its last 64,800 blocks, about 90 days | A lost key does not hold a name forever |
+| A name that ran out or was closed rests for 64,800 blocks. If it ran out, its owner can still renew it in that time | Nobody can step into a known name the day it lapses |
+| After the rest, an unrenewed organization ends and its deposit goes back to its last owner | The chain never keeps the money |
+| Registering the name again makes a new organization, with a new number and no sellers | Old listings never pass to a stranger |
+
+**Listings do not change.** A listing already names its seller's key. A wallet or explorer looks up which organization that key is in. If the key joined after the listing was made, it should say so, and it should stop showing the name when the key leaves or the name runs out.
+
+**Reserving first** stops a miner or anyone watching from seeing a name in a waiting transaction and taking it. ENS, the Ethereum name system, has registered `.eth` names this way [[80]](#references).
+
+**With private payments**, the owner's key and seller keys stay public, as a shop's key is today, and are separate from anyone's private coins. The deposit comes out of the private pool and is held for the owner until collected, as in section 6. It counts towards the total checked after every block.
+
+**What this does not do:**
+
+- It does not prove a right to a name. Somebody can register a business's name before the business does, and no administrator can take it back. A buyer still has to compare the number, or scan the shop's own code.
+- It is not registration as a company, and it gives nobody a legal right.
+- It does not check a website, a licence or an owner. An application can compare a website that shows the organization's number. Other facts can be checked through Midnight (section 11.6).
+
 ## 6. Accounts, transactions and fees
 
 The list below describes what is built today, on test networks. Private payments replace it before the public network.
@@ -437,7 +479,7 @@ Discover, a map of sellers, is part of LIGNUM and is described there.
 These can follow once the wallet and goods tokens work (**Later**):
 
 - Event tickets, access passes and collectibles from Jamaican artists. A record proves that a file existed unchanged. It does not prove authorship or transfer copyright.
-- A simple business directory, so buyers can recognise a seller. It is not company registration.
+- A simple business directory, so buyers can recognise a seller. It is not company registration. Section 5.6 proposes the names it would list.
 - Service agreements between people and AI agents, including through ScholarCal, with a scope, a budget and an expiry agreed before money is locked.
 
 ## 9. Getting and exchanging IANI
@@ -550,6 +592,19 @@ A proof shows that a rule was met. It cannot show that the issuer told the truth
 - Back up private data separately from the wallet key. Losing it can make a proof impossible.
 - Use existing audited tools.
 - Say plainly what still leaks. Timing, network addresses and repeated use of one account can link activity.
+
+### 11.6 Checked facts about an organization
+
+An organization (section 5.6) may want to show that a fact was checked, such as "this is a registered company", without publishing its papers or its owner's name (**Proposed**, after the first claim above).
+
+1. A checker looks at the papers off the chain and gives the owner a signed credential privately.
+2. The owner proves on Midnight that a named checker confirmed the fact, and when.
+3. The organization's key on IANI signs its Midnight identity. The Midnight side names the network and the organization's number. An application checks that each names the other.
+
+Nothing crosses between the networks, so this needs no bridge, and IANI's rules never read Midnight. An organization works without it.
+
+- A valid proof shows who signed a credential, not that the signer can be trusted [[81]](#references). Each application chooses which checkers it shows, and shows the checker's name and the date. Who could be a checker is part of open question I.
+- Midnight's identity and credential packages are drafts made for its earlier ledger, and in December 2026 could not be used on its current networks [[81]](#references). This waits for versions that can.
 
 ## 12. Infrastructure sovereignty
 
@@ -680,6 +735,7 @@ Goods tokens come before Midnight because they are the reason people would come.
 | M | Do goods tokens start with one-time keys, or wait for private assets? **Proposed:** start with one-time keys | Public testnet |
 | N | How does someone pay in IANI inside an app built on Midnight? | Apps on Midnight |
 | O | Who runs the first nodes that anyone on the internet can reach, and who runs a DNS seed? **Proposed:** home computers of the first testers, then several run by independent people | Public testnet |
+| P | An organization's deposit, how long its name lasts and how long it rests. **Proposed:** 100 IANI, a year and 90 days | Organizations |
 
 Answers are recorded in [decisions.md](decisions.md) and then written into this document.
 
@@ -880,3 +936,5 @@ Links were consulted in December 2026. Cited projects are precedents, not endors
 72. [Flutterwave, Europe to Africa payments on Stellar](https://stellar.org/press/flutterwave-enables-new-europe-africa-payment-corridors-via-stellar)
 73. [Bitcoin Core 31.1, `net.cpp`: DNS seeds, fixed seeds, saved peers and port mapping](https://github.com/bitcoin/bitcoin/blob/v31.1/src/net.cpp)
 74. [Bitcoin Core, how the built-in seeds are made](https://github.com/bitcoin/bitcoin/blob/master/contrib/seeds/README.md)
+80. [ENS, registering a .eth name](https://docs.ens.domains/registry/eth)
+81. [Midnight, identity](https://docs.midnight.network/concepts/identity)
