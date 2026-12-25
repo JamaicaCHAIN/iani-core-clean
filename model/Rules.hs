@@ -2,7 +2,7 @@
 --
 -- Read this as the rules themselves. The Rust in @crates/rules@ is what the
 -- network runs. This file is never part of a node; 'Main' checks that the two
--- agree.
+-- agree. The explorer in @explorer/@ uses it on the live chain.
 --
 -- It is written from the "Monetary policy", "Goods tokens" and "Accounts,
 -- transactions and fees" sections of the design, and does things differently
@@ -20,7 +20,7 @@ module Rules where
 
 import qualified Data.ByteString.Char8 as B
 import Data.ByteString.Char8 (ByteString)
-import qualified Data.ByteString as Bytes (isValidUtf8)
+import qualified Data.ByteString as Bytes (unpack)
 import qualified Data.Map.Strict as Map
 import Data.Map.Strict (Map)
 
@@ -36,6 +36,7 @@ type Amount = Integer
 -- | What differs between networks.
 data Network = Network
   { genesis :: ByteString
+  , coinName :: ByteString -- ^ No token can have it.
   , maturity :: Height -- ^ Blocks before a miner can spend a reward.
   , patience :: Height -- ^ Blocks a seller has to answer a presented token.
   }
@@ -138,22 +139,43 @@ outstanding g = sold g - handedOver g - refunded g
 locked :: Goods -> Amount
 locked g = outstanding g * backing (listing g)
 
-proper :: Height -> Listing -> Bool
-proper now l =
+proper :: Network -> Height -> Listing -> Bool
+proper net now l =
   and
     [ -- Unwritten: 1 to 12 characters, capital letters and digits only.
       B.length (symbol l) `elem` [1 .. 12]
     , B.all (`elem` ['A' .. 'Z'] ++ ['0' .. '9']) (symbol l)
-    , symbol l /= B.pack "IANI"
+    , symbol l /= coinName net
     , -- Unwritten: "plain text" means any valid UTF-8, and cannot be empty.
       B.length (redeemsFor l) `elem` [1 .. 96]
-    , Bytes.isValidUtf8 (redeemsFor l)
+    , isUtf8 (redeemsFor l)
     , price l > 0
     , upfrontShare l <= 5000
     , maxUnits l > 0
     , expiresAt l > now
     , expiresAt l - now <= 525600
     ]
+
+-- | Whether bytes are UTF-8, by the Unicode table of well-formed sequences.
+-- Written out because the library's own check is wrong in GHC 9.4.7: it also
+-- looks at bytes that come before the text in memory.
+isUtf8 :: ByteString -> Bool
+isUtf8 = go . Bytes.unpack
+  where
+    go [] = True
+    go (a : more)
+      | a <= 0x7f = go more
+      | a >= 0xc2 && a <= 0xdf = follow [(0x80, 0xbf)] more
+      | a == 0xe0 = follow [(0xa0, 0xbf), (0x80, 0xbf)] more
+      | a == 0xed = follow [(0x80, 0x9f), (0x80, 0xbf)] more
+      | a >= 0xe1 && a <= 0xef = follow [(0x80, 0xbf), (0x80, 0xbf)] more
+      | a == 0xf0 = follow [(0x90, 0xbf), (0x80, 0xbf), (0x80, 0xbf)] more
+      | a >= 0xf1 && a <= 0xf3 = follow [(0x80, 0xbf), (0x80, 0xbf), (0x80, 0xbf)] more
+      | a == 0xf4 = follow [(0x80, 0x8f), (0x80, 0xbf), (0x80, 0xbf)] more
+      | otherwise = False
+    follow [] more = go more
+    follow ((low, high) : rest) (b : more) = low <= b && b <= high && follow rest more
+    follow _ [] = False
 
 -- Fees -----------------------------------------------------------------------
 
@@ -204,22 +226,30 @@ refusals net books tx =
     , [WrongCounter | counter tx /= counterOf books me]
     , [TxExpired | now > validUntil tx]
     , [FeeTooLow | fee tx < minimumFee tx]
-    , [NotEnoughCoins | cost + fee tx > coinsOf books me]
-    , [TooBig | cost >= 2 ^ (128 :: Int)]
-    , broken
+    , objections net books me (fee tx) (action tx)
     ]
   where
     me = from tx
     now = height books
 
-    cost = case action tx of
+-- | Every reason a person cannot do something now, if they must also have
+-- @spare@ left over for a fee.
+objections :: Network -> Books -> Person -> Amount -> Action -> [Refusal]
+objections net books me spare wanted =
+  [NotEnoughCoins | cost + spare > coinsOf books me]
+    ++ [TooBig | cost >= 2 ^ (128 :: Int)]
+    ++ broken
+  where
+    now = height books
+
+    cost = case wanted of
       Pay _ amount -> amount
       Buy item n -> maybe 0 ((* n) . price . listing) (Map.lookup item (goods books))
       _ -> 0
 
-    broken = case action tx of
+    broken = case wanted of
       Pay _ amount -> [Zero | amount == 0]
-      List l -> [BadListing | not (proper now l)]
+      List l -> [BadListing | not (proper net now l)]
       Buy item n -> nonzero n ++ onListing item (\g ->
         -- Unwritten: the block a listing expires at is its last day of trade.
         [ListingExpired | now > expiresAt (listing g)]
@@ -248,49 +278,55 @@ refusals net books tx =
 
 -- | Carries out a transaction that 'refusals' allows, and takes its fee.
 perform :: Books -> Tx -> Books
-perform books tx = act books
-  { coins = give me (negate (fee tx)) (coins books)
-  , counters = Map.insertWith (+) me 1 (counters books)
-  }
-  where
-    me = from tx
-    act b = case action tx of
-      Pay to amount -> move [(me, -amount), (to, amount)] b
-      List l -> b {goods = Map.insert (toInteger (Map.size (goods b))) (Goods me l 0 0 0) (goods b)}
-      Buy item n ->
-        let g = goods b Map.! item
-            l = listing g
-         in move [(me, -(n * price l)), (seller g, n * upfront l)]
-              . count item g {sold = sold g + n}
-              . hand item me n
-              $ b
-      Send item to n -> hand item to n (hand item me (-n) b)
-      Present item n ->
-        (hand item me (-n) b)
-          { orders = Map.insert (nextOrder b) (Order item me n (height b)) (orders b)
-          , nextOrder = nextOrder b + 1
-          }
-      HandOver order ->
-        let o = orders b Map.! order
-            g = goods b Map.! orderOf o
-         in move [(me, orderUnits o * backing (listing g))]
-              . count (orderOf o) g {handedOver = handedOver g + orderUnits o}
-              . close order
-              $ b
-      Cancel order ->
-        let o = orders b Map.! order
-         in hand (orderOf o) (holder o) (orderUnits o) (close order b)
-      Refund item n ->
-        let g = goods b Map.! item
-         in move [(me, n * backing (listing g))]
-              . count item g {refunded = refunded g + n}
-              . hand item me (-n)
-              $ b
+perform books tx = act (from tx) (action tx) (charge (from tx) (fee tx) books)
 
-    move payments b = b {coins = foldr (uncurry give) (coins b) payments}
-    hand item who n b = b {held = give (item, who) n (held b)}
-    count item g b = b {goods = Map.insert item g (goods b)}
-    close order b = b {orders = Map.delete order (orders b)}
+-- | Takes a fee and counts one more transaction.
+charge :: Person -> Amount -> Books -> Books
+charge me amount books =
+  books
+    { coins = give me (negate amount) (coins books)
+    , counters = Map.insertWith (+) me 1 (counters books)
+    }
+
+-- | Does what 'objections' allows.
+act :: Person -> Action -> Books -> Books
+act me wanted b = case wanted of
+  Pay to amount -> move [(me, -amount), (to, amount)] b
+  List l -> b {goods = Map.insert (toInteger (Map.size (goods b))) (Goods me l 0 0 0) (goods b)}
+  Buy item n ->
+    let g = goods b Map.! item
+        l = listing g
+     in move [(me, -(n * price l)), (seller g, n * upfront l)]
+          . count item g {sold = sold g + n}
+          . hand item me n
+          $ b
+  Send item to n -> hand item to n (hand item me (-n) b)
+  Present item n ->
+    (hand item me (-n) b)
+      { orders = Map.insert (nextOrder b) (Order item me n (height b)) (orders b)
+      , nextOrder = nextOrder b + 1
+      }
+  HandOver order ->
+    let o = orders b Map.! order
+        g = goods b Map.! orderOf o
+     in move [(me, orderUnits o * backing (listing g))]
+          . count (orderOf o) g {handedOver = handedOver g + orderUnits o}
+          . close order
+          $ b
+  Cancel order ->
+    let o = orders b Map.! order
+     in hand (orderOf o) (holder o) (orderUnits o) (close order b)
+  Refund item n ->
+    let g = goods b Map.! item
+     in move [(me, n * backing (listing g))]
+          . count item g {refunded = refunded g + n}
+          . hand item me (-n)
+          $ b
+  where
+    move payments x = x {coins = foldr (uncurry give) (coins x) payments}
+    hand item who n x = x {held = give (item, who) n (held x)}
+    count item g x = x {goods = Map.insert item g (goods x)}
+    close order x = x {orders = Map.delete order (orders x)}
 
 -- | Adds to someone's total. Totals of zero are not kept.
 give :: Ord k => k -> Integer -> Map k Integer -> Map k Integer
