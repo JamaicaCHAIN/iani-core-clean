@@ -21,9 +21,14 @@ struct Cli {
     #[arg(long, value_name = "ADDRESS", value_parser = AccountId::from_ss58check)]
     mine: Option<AccountId>,
 
-    /// CPU threads to mine with. Each uses about 256 MB of memory.
+    /// CPU threads to mine with. Each uses about 256 MiB in light mode, or shares one ~2 GiB dataset with `--fast-mode`.
     #[arg(long, default_value_t = 1, requires = "mine")]
     threads: u8,
+
+    /// Use RandomX fast mode for mining (~2 GiB shared dataset instead of 256 MiB per thread).
+    /// Falls back to light mode if the dataset cannot be created.
+    #[arg(long, requires = "mine")]
+    fast_mode: bool,
 
     /// Ask this domain name for nodes to join, if this node has too few. Can be repeated.
     #[arg(long = "dns-seed", value_name = "NAME")]
@@ -131,7 +136,11 @@ pub fn run() -> sc_cli::Result<()> {
             Ok((cmd.run(client, import_queue), task_manager))
         }),
         None => cli.create_runner(&cli.run)?.run_node_until_exit(|config| {
-            let mining = cli.mine.map(|account| (account, cli.threads));
+            let mining = cli.mine.map(|account| service::MiningConfig {
+                account,
+                threads: cli.threads,
+                fast_mode: cli.fast_mode,
+            });
             async move {
                 service::new_full(config, mining, cli.dns_seeds, cli.open_port)
                     .await

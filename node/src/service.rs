@@ -91,10 +91,16 @@ pub fn new_partial(
     })
 }
 
+pub struct MiningConfig {
+    pub account: AccountId,
+    pub threads: u8,
+    pub fast_mode: bool,
+}
+
 /// Starts a node, mining to the given account if there is one.
 pub async fn new_full(
     mut config: Configuration,
-    mining: Option<(AccountId, u8)>,
+    mining: Option<MiningConfig>,
     dns_seeds: Vec<String>,
     open_port: bool,
 ) -> Result<TaskManager, Error> {
@@ -172,7 +178,7 @@ pub async fn new_full(
         tracing_execute_block: None,
     })?;
 
-    if let Some((account, threads)) = mining {
+    if let Some(mining) = mining {
         let proposer = sc_basic_authorship::ProposerFactory::new(
             task_manager.spawn_handle(),
             client.clone(),
@@ -188,7 +194,7 @@ pub async fn new_full(
             proposer,
             sync_service.clone(),
             sync_service,
-            Some(account.encode()),
+            Some(mining.account.encode()),
             |_, ()| async { Ok(sp_timestamp::InherentDataProvider::from_system_time()) },
             Duration::from_secs(10),
             Duration::from_secs(5),
@@ -196,7 +202,12 @@ pub async fn new_full(
         task_manager
             .spawn_essential_handle()
             .spawn_blocking("block-builder", None, builder);
-        miner::start(handle, pow, threads);
+        let mode = if mining.fast_mode {
+            iani_pow::Mode::Fast
+        } else {
+            iani_pow::Mode::Light
+        };
+        miner::start(handle, pow, mining.threads, mode);
     }
 
     Ok(task_manager)

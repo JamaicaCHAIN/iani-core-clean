@@ -4,22 +4,27 @@ use std::{thread, time::Duration};
 
 use codec::Encode;
 use futures::executor::block_on;
-use iani_pow::{Algorithm, Hasher};
+use iani_pow::{Algorithm, HasherContext, Mode};
 use iani_runtime::opaque::Block;
 use sc_consensus::JustificationSyncLink;
 use sc_consensus_pow::MiningHandle;
 
 use crate::pow::{input, meets, RandomX};
 
-pub fn start<L>(handle: MiningHandle<Block, RandomX, L>, pow: RandomX, threads: u8)
+pub fn start<L>(handle: MiningHandle<Block, RandomX, L>, pow: RandomX, threads: u8, mode: Mode)
 where
     L: JustificationSyncLink<Block> + 'static,
 {
+    let hashers = HasherContext::new(Algorithm::RandomX, mode).on_fallback(|err| {
+        log::warn!(
+            "RandomX fast mode could not create the ~2 GiB dataset ({err}); falling back to light mode (256 MiB per thread)"
+        );
+    });
     for index in 0..threads {
-        let (handle, pow) = (handle.clone(), pow.clone());
+        let (handle, pow, hashers) = (handle.clone(), pow.clone(), hashers.clone());
         thread::Builder::new()
             .name(format!("miner-{index}"))
-            .spawn(move || mine(&handle, &pow, index))
+            .spawn(move || mine(&handle, &pow, &hashers, index))
             .expect("the system can start a thread");
     }
 }
@@ -27,9 +32,10 @@ where
 fn mine<L: JustificationSyncLink<Block>>(
     handle: &MiningHandle<Block, RandomX, L>,
     pow: &RandomX,
+    hashers: &HasherContext,
     index: u8,
 ) {
-    let mut hasher = Hasher::new(Algorithm::RandomX);
+    let mut hasher = hashers.hasher();
     loop {
         let version = handle.version();
         // Nothing to do while the node is still catching up.
