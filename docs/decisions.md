@@ -40,6 +40,8 @@ Each one can still change before a public network exists. After that, changing a
 | 30 | Nodes find each other the way Bitcoin's do: built-in seeds, DNS seeds, asking peers, and remembering peers between runs. A node can also ask the router to open its port, but only when told to. | The owner asked for Bitcoin's methods on December 24, 2026. Bitcoin opens the port by default. This node is not audited, so the person running it decides. |
 | 31 | LIGNUM is a separate product with its own closed-source repository. IANI stays open source, and publishes the bytes a wallet must produce. | Chosen by the owner on December 25, 2026, to keep the wallet and the network apart. |
 | 32 | Solana is one of the networks IANI learns from, above all for memecoins, which the goods token came from. It is an inspiration only: IANI does not run on Solana or depend on it. | The owner said on December 24, 2026 (Eastern time) that Solana may be the most important influence, and that the idea of a jerk chicken token came from memecoins. |
+| 33 | The whitepaper encourages communities to run and maintain nodes together, as a way to teach young people IT, blockchain and cybersecurity. | Asked for by the owner on December 25, 2026. It adds independent nodes and useful skills at the same time. |
+| 34 | IANI does not integrate with central bank digital currencies. | The owner said on December 25, 2026 that this was never approved. The line came from the 2024 paper's list of future features. |
 
 ## Open
 

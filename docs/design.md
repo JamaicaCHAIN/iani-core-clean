@@ -574,6 +574,7 @@ Airdrops use IANI that has already been mined. A sponsor buys it, mines it or is
 Priorities:
 
 - Refurbished computers and community mining and node operation.
+- Community node centers: a room, even of old laptops, that a community maintains, where young people learn IT, blockchain and cybersecurity, and can also play games (**Proposed**). Which laptops can keep up needs measuring. Checking blocks needs 256 MB of memory for RandomX alone, and disk space grows with the chain.
 - Donated phones, with no obligation to hold, trade or mine.
 - Workshops across all fourteen parishes on programming, Linux, digital safety and wallet security.
 - Sponsored meals and goods tokens from local sellers.

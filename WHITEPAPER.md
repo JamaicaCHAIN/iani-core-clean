@@ -140,7 +140,7 @@ They stand on these principles:
 | Network | Lesson |
 |---|---|
 | Bitcoin | Permissionless work, independent rule verification, predictable issuance and public improvement proposals |
-| Monero | General-purpose CPU-oriented RandomX mining and community-operated miners |
+| Monero | General-purpose CPU-oriented RandomX mining and community-operated miners, with privacy for every payment: sender, receiver and amount |
 | Zcash | Shielded payments, viewing keys and a slow start to mining rewards |
 | Bitcoin Cash | Scaling disagreements can produce permanent forks; adaptive capacity and ASERT are researched precedents |
 | Ethereum | General-purpose execution, composable asset standards, wallet authentication, gas accounting and Layer 2 settlement |
@@ -710,6 +710,34 @@ A publicly accessible distributed content network is not a confidential database
 
 Community centres, schools and businesses may choose suitable roles based on power, broadband, disk, maintenance and consent. No IANI is minted to pay a website, and home IP addresses and exact device locations are not exposed.
 
+### 3.6 Education and Community Initiatives
+
+IANI encourages community initiatives to participate in running and maintaining nodes. Keeping a node running is an opportunity for computer and IT, blockchain and cybersecurity education, especially amongst youth.
+
+#### 3.6.1 The Community Node Center
+
+A community could build a node center and maintain it together. It can literally consist of a room of old laptops. Those that can still keep up with the network check every block for themselves, and some can mine. The rest are for learning, repairs and play.
+
+Kids would also love to play games on them. A room where people learn, fix things and play side by side promotes community, teamwork and socialization.
+
+#### 3.6.2 What People Can Learn
+
+| Subject | Learned by |
+|---|---|
+| Computers and IT | Repairing old laptops, installing an operating system, setting up a network, keeping machines running |
+| Blockchain | Following a block from a miner to every node, and seeing why a false one is refused |
+| Cybersecurity | Protecting keys, spotting scams, installing updates, making backups |
+| Teamwork | Sharing the upkeep, helping newcomers, running game nights |
+
+#### 3.6.3 How It Works
+
+- The community owns the machines and decides how the room is run.
+- Machines, power and internet can be paid for by gifts, sponsors or a community fund. Checking blocks earns nothing by itself. Coins mined in the room go wherever the community decides.
+- Nobody needs to buy, hold or trade IANI to join in. For young people, the point is the skills, not speculation.
+- Children's names, finances and locations are never published.
+
+Every center also makes the network stronger, because it adds independent nodes in one more place.
+
 ## 4. Economic Model
 
 ### 4.1 Token Economics
@@ -1106,7 +1134,6 @@ struct ContractSpecifications {
   - Wallet access to other networks
   - Bridges with strict limits on what can be lost
   - Cross-chain cultural asset trading
-  - International CBDC integration
 - **Decentralized Web**
   - Private apps built on Midnight's infrastructure, with IANI as the money
   - Apps and public files kept by many independent hosts
@@ -1150,6 +1177,7 @@ The success of IANI depends on active participation from:
 - Developers and technologists to build and enhance the platform
 - Cultural institutions to preserve and digitize heritage
 - Miners and node operators to maintain network integrity
+- Schools, youth groups and community centres to run nodes and teach the skills behind them
 - Community members to engage with and govern the platform
 - Businesses to build innovative applications and services
 
