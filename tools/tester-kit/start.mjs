@@ -1,5 +1,5 @@
-// Runs an IANI test node and the LIGNUM page for someone who doesn't use a
-// terminal. It only ever asks for a join code and an address, never for the secret words.
+// Runs an IANI test node for someone who doesn't use a terminal, and a wallet
+// page if one was added to the kit as app/wallet. It only ever asks for a join code and an address, never for the secret words.
 //
 //   node start.mjs [--address ADDRESS] [--no-browser]
 
@@ -22,6 +22,7 @@ const saved = join(data, 'address.txt');
 const savedPeer = join(data, 'join-code.txt');
 const windows = process.platform === 'win32';
 const PAGE = 'http://127.0.0.1:8080';
+const server = join(here, 'wallet', 'serve.mjs');
 
 mkdirSync(data, { recursive: true });
 const log = openSync(join(data, 'node.log'), 'a');
@@ -81,7 +82,7 @@ function openPage() {
 function stop() {
   stopping = true;
   node?.kill();
-  page.kill();
+  if (page) page.kill();
   process.exit(0);
 }
 
@@ -105,21 +106,21 @@ if (!peer && process.stdin.isTTY) {
 }
 if (!peer) console.log('Without a join code, this node only finds others on your home network.\n');
 startNode();
-const page = spawn(process.execPath, [join(here, 'wallet', 'serve.mjs')], {
-  stdio: ['ignore', log, log],
-});
+const page = existsSync(server) && spawn(process.execPath, [server], { stdio: ['ignore', log, log] });
 // SIGHUP is what closing the window sends.
 for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, stop);
 
 while ((await ask('system_health')) === undefined) await sleep(1000);
-console.log(`Your wallet is at ${PAGE}`);
+if (page) console.log(`Your wallet is at ${PAGE}`);
 console.log('Keep this window open. Closing it stops the node.\n');
-if (!options['no-browser']) openPage();
+if (page && !options['no-browser']) openPage();
 
 if (!address && process.stdin.isTTY) {
   const prompt = createInterface({ input: process.stdin, output: process.stdout });
   prompt.on('SIGINT', stop);
-  console.log('To earn test IANI, make a wallet on that page, tap Receive and copy the address.');
+  console.log(page
+    ? 'To earn test IANI, make a wallet on that page, tap Receive and copy the address.'
+    : 'To earn test IANI, copy the address from your wallet.');
   for (;;) {
     const typed = await prompt.question('Paste the ADDRESS here, or press Enter to skip: ');
     if (!typed.trim()) break;

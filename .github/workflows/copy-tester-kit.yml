@@ -1,0 +1,29 @@
+# Runs once, by hand, when this repository replaces the old one. It copies the
+# tester kit's files across unchanged. Delete it afterwards.
+name: Copy the tester kit
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  copy:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - run: |
+          for file in IANI-for-Mac.zip IANI-for-Windows.zip; do
+            curl -sSfLO "https://github.com/JamaicaCHAIN/jamaicachain-core/releases/download/tester-kit/$file"
+          done
+          cat > SHA256SUMS.txt <<'SUMS'
+          f2ed3658b4a9a81368efbdb5be614c4039305fd8aa5b7c229765691545ee50cf  IANI-for-Mac.zip
+          a5df71837b693d2acf3615f8121aa93b45f71748f58ce09328659a03f8cebb39  IANI-for-Windows.zip
+          SUMS
+          sha256sum -c SHA256SUMS.txt
+          gh release create tester-kit --prerelease --target "$GITHUB_SHA" --title "Tester kit" \
+            --notes "Runs a node on the IANI test network, with the LIGNUM wallet. For testing only: the coins are worth nothing, every payment is public, and the software is not signed or audited. Unzip it and open READ ME FIRST." \
+            IANI-for-Mac.zip IANI-for-Windows.zip SHA256SUMS.txt

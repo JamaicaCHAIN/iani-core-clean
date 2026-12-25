@@ -1,6 +1,6 @@
 // Unzips the finished kit and runs it as a tester would, next to a second node
-// that mines. Fails unless the kit joins that node, follows its chain, serves
-// the wallet and stops cleanly.
+// that mines. Fails unless the kit joins that node, follows its chain
+// and stops cleanly.
 
 import { execFileSync, spawn } from 'node:child_process';
 import { appendFileSync, mkdtempSync, readFileSync } from 'node:fs';
@@ -77,8 +77,6 @@ try {
     : run('kit', join(kit, 'app', 'node'), [join(kit, 'app', 'start.mjs'), ...flags]);
   await until('the kit to connect', 5, () => tester.text.includes('connected to 1 other computer'));
   await until('blocks in the kit', 15, () => /Block ([3-9]|\d\d)/.test(tester.text));
-  const page = await get('http://127.0.0.1:8080');
-  if (!page?.ok || !(await page.text()).includes('LIGNUM')) throw new Error('no wallet page');
 
   const hash = async (port) => {
     const body = JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'chain_getBlockHash', params: [2] });
@@ -89,7 +87,7 @@ try {
 
   end(tester);
   await until('the kit to stop', 1, async () => (await ask(9944, 'system_health')) === null);
-  console.log('The kit joined, followed the chain, served the wallet and stopped.');
+  console.log('The kit joined, followed the chain and stopped.');
 } catch (error) {
   console.log(error.message);
   try {

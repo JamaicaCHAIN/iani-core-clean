@@ -30,7 +30,7 @@ At least one node has to be reachable from the internet for strangers to join. U
 
 ## Sell and redeem something
 
-For a phone, use [LIGNUM](jamwallet.md). From a terminal, these commands sign on your computer and talk to your own node. Save the output of `key generate` to a file and pass it with `--key-file`.
+These commands sign on your computer and talk to your own node. Save the output of `key generate` to a file and pass it with `--key-file`.
 
 ```sh
 # Seller: 10 units at 0.02 IANI, a quarter paid at sale, the rest locked until handover

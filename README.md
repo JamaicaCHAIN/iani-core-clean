@@ -14,8 +14,8 @@ Setup
 Install [Rust](https://rustup.rs), CMake and a C++ compiler, then:
 
 ```sh
-git clone https://github.com/JamaicaCHAIN/jamaicachain-core
-cd jamaicachain-core
+git clone https://github.com/JamaicaCHAIN/iani-core
+cd iani-core
 cargo run --release --locked -p iani-lab -- demo
 ```
 
@@ -23,7 +23,6 @@ This mines IANI on your computer and buys, redeems and refunds goods tokens. To 
 
 - [Build guide](docs/build.md) for Windows, macOS and Linux
 - [Run a node](docs/running-a-node.md) and mine with other computers
-- [LIGNUM](docs/jamwallet.md), the wallet
 
 License
 -------

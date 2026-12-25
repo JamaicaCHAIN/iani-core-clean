@@ -69,7 +69,7 @@ impl SubstrateCli for Cli {
     }
 
     fn support_url() -> String {
-        "https://github.com/JamaicaCHAIN/jamaicachain-core/issues".into()
+        "https://github.com/JamaicaCHAIN/iani-core/issues".into()
     }
 
     fn copyright_start_year() -> i32 {

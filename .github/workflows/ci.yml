@@ -38,39 +38,6 @@ jobs:
       # New seeds every time. A failure here may be an old bug, newly found.
       - run: model/check.sh "${{ github.run_number }}000" 1000
 
-  wallet:
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: wallet
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: wallet/package-lock.json
-      - run: npm ci
-      - run: npm test
-      - run: npm run build
-
-  mobile:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: |
-            wallet/package-lock.json
-            mobile/package-lock.json
-      # The app shares the web page's code, so its types need both.
-      - run: npm ci
-        working-directory: wallet
-      - run: npm ci && npm run check
-        working-directory: mobile
-
   node:
     runs-on: ubuntu-latest
     timeout-minutes: 120
@@ -85,19 +52,3 @@ jobs:
       - run: cargo build --release --locked -p iani-node
       # In release, so it reuses the build above.
       - run: cargo test --release --locked -p iani-runtime -p iani-node
-      # A full sale between two phone-sized browsers, on a node that mines.
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - run: npm ci && npm run build && npx playwright install --with-deps chromium
-        working-directory: wallet
-      - run: npm run test:e2e
-        working-directory: wallet
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: wallet-screenshots
-          path: |
-            target/wallet-shots
-            target/wallet-e2e
-          if-no-files-found: ignore

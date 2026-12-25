@@ -55,5 +55,3 @@ SKIP_WASM_BUILD=1 cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo build --release --locked -p iani-node
 cargo test --release --locked -p iani-runtime -p iani-node
 ```
-
-The wallet's checks are in [LIGNUM](jamwallet.md#checks).

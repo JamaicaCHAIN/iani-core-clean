@@ -28,8 +28,6 @@ jobs:
         with:
           node-version: 22
       - run: node --test tools/tester-kit/check-input.test.mjs
-      - run: npm ci && npm run build
-        working-directory: wallet
       # Homebrew has no ready-made one for Intel Macs, and builds it for half an hour.
       - if: matrix.system == 'Mac'
         run: |
@@ -67,7 +65,7 @@ jobs:
           merge-multiple: true
       - run: |
           sha256sum IANI-for-*.zip > SHA256SUMS.txt
-          gh release view tester-kit > /dev/null 2>&1 || gh release create tester-kit --prerelease \
-            --target "$GITHUB_SHA" --title "Tester kit" \
-            --notes "Runs a node on the IANI test network, with the LIGNUM wallet. For testing only: the coins are worth nothing, every payment is public, and the software is not signed or audited. Unzip it and open READ ME FIRST."
-          gh release upload tester-kit --clobber IANI-for-*.zip SHA256SUMS.txt
+          gh release view node-kit > /dev/null 2>&1 || gh release create node-kit --prerelease \
+            --target "$GITHUB_SHA" --title "Node kit" \
+            --notes "Runs a node on the IANI test network. For testing only: the coins are worth nothing, every payment is public, and the software is not signed or audited. Unzip it and open READ ME FIRST."
+          gh release upload node-kit --clobber IANI-for-*.zip SHA256SUMS.txt

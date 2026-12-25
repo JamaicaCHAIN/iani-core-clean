@@ -426,20 +426,11 @@ No new cryptography is invented here. Dependencies are pinned, and public releas
 
 ### 8.1 LIGNUM
 
-LIGNUM is a phone-first, self-custodial wallet. A first version is in `wallet/`. It is a web page that covers the list below except someone else paying the fee (**Built**, for test networks only and not audited). A phone app in `mobile/` does the same with the same key and signing code (**Built** for Android, same limits). App sign-in and fingerprint unlock are still **Proposed**.
-
-- Keys are made and kept on the device, with backup and restore. No server receives them.
-- It shows IANI and goods tokens, with each token's seller, expiry and locked IANI.
-- The holder presents a token by QR code, and the seller confirms. The code carries a signature that is good for two minutes, so the seller can tell the person who placed the order from someone who only knows its number.
-- Every approval shows the network, action, amount, recipient, fee and who pays it, in plain words.
-- Payments show as pending, included or confirmed. An unconfirmed payment is never shown as final, though a seller may choose to accept the risk on a small sale.
-- Users can switch to another node or run their own. The wallet believes what its node says about listings and balances, so the choice of node matters (open question K).
-
-Signing in to an app with LIGNUM proves control of a key and nothing more. It gives no permission to spend, and it does not prove a name or nationality. Sign-in messages name the app and the network and expire. Fingerprint or face unlock protects the key; it is not itself the signature.
+LIGNUM is a self-custodial wallet for IANI and a separate product, with its own closed-source repository. The network does not depend on it, and anyone can write another wallet: `runtime/tests/encoding.json` lists the exact bytes a wallet must produce.
 
 ### 8.2 Discover
 
-Discover is a map of sellers who chose to be listed, with quests such as "visit three sellers, unlock a sponsored meal" (**Proposed**, milestone 4). Searching never sends or stores an exact location. Location alone never proves that someone qualifies for something, so sellers can show a changing code at the counter instead. Nobody is asked to mine or spend on a phone they were given.
+Discover, a map of sellers, is part of LIGNUM and is described there.
 
 ### 8.3 Applications around the chain
 
