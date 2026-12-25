@@ -9,9 +9,8 @@ cd "$(dirname "$0")/.."
 
 build() {
     mkdir -p "target/explorer/$1"
-    # Warp brings in cryptonite, whose modules have the same names as crypton's.
     "${GHC:-ghc}" -v0 -O1 -threaded -rtsopts -Wall -Wno-name-shadowing \
-        -hide-package cryptonite -imodel -iexplorer/src \
+        -imodel -iexplorer/src \
         -outputdir "target/explorer/$1" -o "target/explorer/$2" "$3"
 }
 

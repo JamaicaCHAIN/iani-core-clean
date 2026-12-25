@@ -1,4 +1,5 @@
 {-# LANGUAGE DataKinds #-}
+{-# LANGUAGE PackageImports #-}
 
 -- | The hashes and address format the node uses.
 module Hash
@@ -12,7 +13,8 @@ module Hash
   , unhex
   ) where
 
-import Crypto.Hash (Blake2b, Digest, hash)
+-- Where the older cryptonite is installed too, it has a module of this name.
+import "crypton" Crypto.Hash (Blake2b, Digest, hash)
 import Data.Bits (rotateL, shiftL, shiftR, xor, (.|.))
 import qualified Data.ByteArray as Memory
 import qualified Data.ByteString as B
