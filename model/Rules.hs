@@ -50,6 +50,7 @@ data Listing = Listing
   , maxUnits :: Units
   , expiresAt :: Height
   }
+  deriving (Eq, Ord, Show)
 
 data Goods = Goods
   { seller :: Person
@@ -58,6 +59,7 @@ data Goods = Goods
   , handedOver :: Units
   , refunded :: Units
   }
+  deriving (Eq, Ord, Show)
 
 -- | Units presented at the counter, waiting for the seller.
 data Order = Order

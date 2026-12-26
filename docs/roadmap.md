@@ -18,10 +18,11 @@ The [design](design.md) describes the whole of IANI. This table says how much of
 | Finding other nodes | Built. No built-in or DNS seeds exist yet |
 | Goods tokens | Built, with separate steps to present and confirm. One full test sale has gone through between home computers |
 | Second version of the rules, and JamExplorer | Built in Haskell, for the public test rules |
-| One-scan handover | Designed |
-| Private payments, held amounts, block weight | Designed. Test networks use public accounts ([Appendix B](design.md#appendix-b-test-network-rules)) |
+| Formal specification | Runs in Haskell, with a model checker for its laws. It covers the whole design, most of which the node does not have yet |
+| One-scan handover | Designed and specified |
+| Private payments, held amounts, block weight | Designed and specified. Test networks use public accounts ([Appendix B](design.md#appendix-b-test-network-rules)) |
 | Sponsored fees, gifts, swaps | Designed |
-| Sovereignty and smart contracts | What they do is designed. How contracts execute is an open question |
+| Sovereignty and smart contracts | Designed and specified. The engine is an open question |
 | Private claims, app manifests, cultural records | Designed |
 
 ## M1 — Lab chain
@@ -83,7 +84,7 @@ Exit: Someone outside the project writes, tests and deploys a contract with the 
 
 ### contracts — Smart contracts
 Depends on: node
-- `M:spike:chain` Settle how contracts execute, and how they work with private coins (question Q in [decisions.md](decisions.md#open)).
+- `M:spike:chain` Choose the WebAssembly engine (question Q in [decisions.md](decisions.md#open)).
 - `L:feature:chain` Deploy and call contracts, with fees in IANI, the limits in the design and separate accounting for each contract.
 - `M:test:sec` Try to create coins, pay out more than was put in, and stop the network from inside a contract.
 

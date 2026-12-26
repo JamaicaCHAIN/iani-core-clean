@@ -295,6 +295,7 @@ IANI adapts:
 
 - Reasons written down next to every decision
 - Money rules written twice, independently, and required to agree exactly
+- A specification that can be run, in the same language the mathematics is close to
 - Upgrades that are rehearsed before they are used
 - Money rules checked against independent models
 
@@ -527,6 +528,8 @@ class CTransaction {
     vector<uint256> markers;     // one for each coin spent, never repeated
     vector<SealedCoin> outputs;  // new coins, encrypted to their receivers
     uint64_t nFee;               // public, paid to the miner
+    int64_t  leaving;            // what comes out of private coins, or goes in when below zero
+    uint256  back;               // who can collect the payment if the action fails
     Action   action;             // optional goods action, from the list in 7.3
     Proof    proof;              // shows all of the above is honest
     vector<Signature> signatures;
@@ -907,6 +910,7 @@ Location is never checked by the protocol, because it cannot be proved.
 #### 5.2.1 Verification
 
 - The coin schedule and difficulty rules are written twice, independently, and must agree
+- The rules in 7.5 can be run, their laws are checked by a model checker, and the node has to agree with them
 - An outside audit is required before any network with real value
 - Releases can be rebuilt by anyone and compared
 - There is no administrator key, emergency pause or forced upgrade
@@ -1151,7 +1155,7 @@ These are the core actions. There is no action that mints, seizes, pauses or cha
 
 ### 7.4 Smart Contract Specifications
 
-Smart contracts are deployed and called with Sovereignty (3.5.5), and stay within these limits:
+Smart contracts are written in Rust and compiled to WebAssembly. They are deployed and called with Sovereignty (3.5.5), and stay within these limits:
 
 ```cpp
 struct ContractSpecifications {
@@ -1167,6 +1171,552 @@ struct ContractSpecifications {
     };
 };
 ```
+
+### 7.5 Formal Specification
+
+This section states IANI's rules exactly. It is written in Haskell, because rules written that way read much like the mathematics they come from, and they can also be run.
+
+#### 7.5.1 From Paper to Code
+
+A rule reaches the network in five steps, and each one is checked against the one before:
+
+1. **Paper.** The rule and its reason are written down, and reviewed in public.
+2. **Specification.** The rule becomes a function, as below. The specification is part of this paper and of the source code, letter for letter.
+3. **Laws.** What must always be true is stated separately (7.5.8), argued for, and searched for exceptions by a model checker that tries every short sequence of moves.
+4. **Code.** The node, mining, networking and the tools for apps are written in Rust.
+5. **Conformance.** The Rust and the specification are given the same random transactions. They have to refuse the same ones and end with the same ledger.
+
+The two languages have different jobs. Rust is fast, and has no pauses for collecting memory. Haskell is close to the mathematics. A mistake has to be made in both, in the same way, to go unnoticed.
+
+#### 7.5.2 Notation
+
+- `Amount`, `Height` and `Units` are whole numbers of any size. `Hash`, `Key`, `Code` and similar names are strings of bytes.
+- `Set a` is a set. `Map k v` gives each `k` at most one `v`.
+- `Maybe a` is either `Just` a result or `Nothing`. In a `do` block, one `guard` that fails makes the whole result `Nothing`.
+- `l {height = 5}` is the ledger `l` with one thing changed. Nothing is ever changed in place, so a step that fails leaves no trace.
+
+The rules stand on a few things that come from outside them. Everything assumed about cryptography is in this list:
+
+```haskell
+data Outside = Outside
+  { net       :: Network                          -- its first block, and its name
+  , public    :: SecretKey -> Key                 -- cannot be reversed
+  , commit    :: Coin -> Commitment               -- hides the coin, fits no other
+  , marker    :: SecretKey -> Coin -> Marker      -- one for each coin
+  , proves    :: Proof -> Statement -> Bool       -- checks a zero-knowledge proof
+  , signed    :: Tx -> Key -> Bool                -- this key signed all of this transaction
+  , agreed    :: Order -> Bool                    -- its holder signed this order
+  , weight    :: Tx -> Integer                    -- 4 * ledger bytes + proof bytes
+  , computing :: Tx -> Amount                     -- the price of the computing used
+  , execute   :: Code -> Input -> Store -> Maybe (Store, [Effect])
+  }
+```
+
+#### 7.5.3 Private Coins
+
+A coin is an owner, a value and a serial number. The ledger holds only its commitment. This is the statement that every private payment proves:
+
+```haskell
+data Coin = Coin
+  { owner  :: Key
+  , value  :: Amount
+  , serial :: Integer   -- makes every coin different
+  } deriving (Eq, Ord, Read, Show)
+
+-- | What a transaction claims in public.
+data Statement = Statement
+  { existing :: Set Commitment   -- every coin in the ledger
+  , spends   :: [Marker]
+  , makes    :: [Commitment]
+  , leaves   :: Amount           -- what comes out of the private pool
+  , whole    :: Tx               -- so the proof fits this transaction and no other
+  }
+
+-- | What only the sender knows.
+data Secret = Secret
+  { old :: [(SecretKey, Coin)]
+  , new :: [Coin]
+  } deriving (Read, Show)
+
+-- ...
+
+-- | A proof convinces a node that the sender knows a secret for which this
+-- is true. It shows nothing else about the secret.
+holds :: Outside -> Statement -> Secret -> Bool
+holds o s w = and
+  [ all ((`Set.member` existing s) . commit o . snd) (old w)     -- the coins exist
+  , and [public o k == owner c | (k, c) <- old w]                -- they are the sender's
+  , [marker o k c | (k, c) <- old w] == spends s                 -- their markers are shown
+  , map (commit o) (new w) == makes s                            -- the new coins are the ones listed
+  , all inRange (map (value . snd) (old w) ++ map value (new w))
+  , sum (map (value . snd) (old w)) == sum (map value (new w)) + leaves s
+  ]
+  where inRange v = 0 <= v && v < 2 ^ (64 :: Int)
+```
+
+The proof is made against an earlier ledger, named by `hashAnchor` in 2.1.2. Coins are never erased, so a coin that existed then still exists.
+
+The range check matters as much as the sum. Without it, someone could make a coin worth less than nothing, and a second one worth the difference.
+
+#### 7.5.4 The Ledger
+
+```haskell
+data Ledger = Ledger
+  { height    :: Height
+  , coins     :: Set Commitment             -- every private coin ever made
+  , spent     :: Set Marker                 -- a marker for every coin ever spent
+  , pool      :: Amount                     -- IANI inside private coins
+  , held      :: Map (Key, Origin) Amount   -- IANI waiting to be collected
+  , goods     :: Map GoodsId Goods
+  , units     :: Map (GoodsId, Key) Units
+  , orders    :: Map OrderId Presented
+  , nextOrder :: OrderId
+  , used      :: Map (Key, Integer) Height  -- one-scan orders already used
+  , contracts :: Map ContractId Contract
+  , fees      :: Amount                     -- paid so far in this block
+  } deriving (Eq, Ord, Show)
+
+data Origin
+  = Mined Height          -- a block's reward and fees
+  | Sales GoodsId         -- what a listing has earned
+  | Repaid                -- a refund, or a purchase that failed
+  | Paid ContractId       -- paid out by a contract
+  deriving (Eq, Ord, Show)
+
+data Presented = Presented
+  { item :: GoodsId, holder :: Key, count :: Units, since :: Height
+  } deriving (Eq, Ord, Show)
+
+data Contract = Contract
+  { code :: Code, store :: Store, funds :: Amount
+  } deriving (Eq, Ord, Show)
+
+-- | Rewards open after 100 blocks. Everything else opens at once.
+opens :: Origin -> Height
+opens (Mined h) = h + 100
+opens _         = 0
+
+-- | All the IANI there is.
+supply :: Ledger -> Amount
+supply l = pool l + sum (held l) + sum (locked <$> goods l) + sum (funds <$> contracts l) + fees l
+```
+
+Payments inside the pool are hidden, but everything that enters or leaves it is public. So the size of the pool is always known, and nobody can take out more than went in.
+
+A listing keeps its terms and three counts. What is locked behind it follows from them:
+
+```haskell
+upfront :: Listing -> Amount
+upfront l = price l * upfrontShare l `div` 10000
+
+-- ...
+
+backing :: Listing -> Amount
+backing l = price l - upfront l
+
+outstanding :: Goods -> Units
+outstanding g = sold g - handedOver g - refunded g
+
+-- | Locked IANI always equals what the outstanding units are owed.
+locked :: Goods -> Amount
+locked g = outstanding g * backing (listing g)
+```
+
+A listing is proper when its symbol is 1 to 12 capital letters or digits and is not "IANI", its text is 1 to 96 bytes of valid UTF-8, its price and number of units are above zero, its upfront share is at most half, and it ends after this block but no more than 525,600 blocks from now.
+
+#### 7.5.5 Transactions
+
+```haskell
+data Tx = Tx
+  { network :: Hash
+  , expiry  :: Height         -- the last block it can be in
+  , markers :: [Marker]       -- coins spent
+  , outputs :: [Commitment]   -- coins made
+  , leaving :: Amount         -- IANI that leaves the private pool
+  , fee     :: Amount
+  , back    :: Key            -- where a payment goes if the action fails
+  , action  :: Action
+  , proof   :: Proof
+  , signatures :: [Signature]
+  } deriving (Eq, Ord, Show)
+
+data Action
+  = Transfer
+  | List Key Listing
+  | Buy GoodsId Key Units
+  | Send GoodsId Key Key Units
+  | Present GoodsId Key Units
+  | Fulfil Key OrderId
+  | Cancel Key OrderId
+  | Redeem Order
+  | Refund GoodsId Key Units
+  | Collect Key Origin
+  | Deploy Code
+  | Call Key ContractId Message
+  deriving (Eq, Ord, Show)
+
+-- | What a holder's phone shows as a code for one-scan redemption.
+data Order = Order
+  { orderFor  :: Hash          -- the network
+  , orderItem :: GoodsId
+  , orderFrom :: Key           -- the holder
+  , orderTo   :: Key           -- the seller
+  , orderSize :: Units
+  , orderLast :: Height        -- the last block it is good for
+  , orderNo   :: Integer       -- used once
+  , orderSignature :: Signature
+  } deriving (Eq, Ord, Show)
+```
+
+A transaction can go in a block only if nothing is wrong with it. This is the full list of what can be wrong:
+
+```haskell
+data Refusal
+  = WrongNetwork | Late | SpentTwice | NotNew | NotProved | NotSigned
+  | FeeTooLow | WrongPayment | NothingToCollect | BadOrder
+  deriving (Bounded, Enum, Eq, Ord, Show)
+
+-- | A transaction can go in a block only when this list is empty.
+refusals :: Outside -> Ledger -> Tx -> [Refusal]
+refusals o l tx = concat
+  [ [WrongNetwork     | network tx /= genesis (net o)]
+  , [Late             | height l > expiry tx]
+  , [SpentTwice       | any (`Set.member` spent l) (markers tx) || repeats (markers tx)]
+  , [NotNew           | any (`Set.member` coins l) (outputs tx) || repeats (outputs tx)]
+  , [NotProved        | not (proves o (proof tx) (claim l tx))]
+  , [NotSigned        | not (all (signed o tx) (signers (action tx)))]
+  , [FeeTooLow        | fee tx < 25 * weight o tx + computing o tx]
+  , [WrongPayment     | not (paysRight (action tx))]
+  , [NothingToCollect | Collect who from <- [action tx], not (ready who from)]
+  , [BadOrder         | Redeem order <- [action tx], not (fits order)]
+  ]
+  where
+    repeats xs = length (nub xs) /= length xs
+
+    paysRight (Buy _ _ _)        = leaving tx >= fee tx
+    paysRight (Call _ _ _)       = leaving tx >= fee tx
+    paysRight (Collect who from) = leaving tx == fee tx - amountHeld who from l
+    paysRight (Redeem _)         = leaving tx == 0
+    paysRight _                  = leaving tx == fee tx
+
+    ready who from = height l >= opens from && amountHeld who from l >= fee tx && amountHeld who from l > 0
+
+    fits order = agreed o order
+      && orderFor order == genesis (net o)
+      && height l <= orderLast order && orderLast order <= height l + 10
+      && Map.notMember (orderFrom order, orderNo order) (used l)
+      && isJust (redeem order (fee tx) l)
+
+-- | What the proof in a transaction has to show.
+claim :: Ledger -> Tx -> Statement
+claim l tx = Statement (coins l) (markers tx) (outputs tx) (leaving tx) tx {proof = "", signatures = []}
+
+-- | Whose signature an action needs.
+signers :: Action -> [Key]
+signers a = case a of
+  List seller' _     -> [seller']
+  Send _ from _ _    -> [from]
+  Present _ who _    -> [who]
+  Fulfil who _       -> [who]
+  Cancel who _       -> [who]
+  Refund _ who _     -> [who]
+  Collect who _      -> [who]
+  Call who _ _       -> [who]
+  _                  -> []
+```
+
+What happens next depends on whether its action can be completed. If someone buys the last plate a moment earlier, the buyer's payment is held for them to collect, and only the fee is gone.
+
+```haskell
+-- | Carries out a transaction that is not refused. If its action cannot be
+-- completed, only the fee is taken, and the rest is held for the payer.
+apply :: Outside -> Ledger -> Tx -> Ledger
+apply o l tx = case act o payment (fee tx) (action tx) paid of
+  Just done -> done
+  Nothing   -> hold (back tx) Repaid payment paid
+  where
+    payment = leaving tx - fee tx
+    paid = l
+      { spent = foldr Set.insert (spent l) (markers tx)
+      , coins = foldr Set.insert (coins l) (outputs tx)
+      , pool  = pool l - leaving tx
+      , fees  = fees l + fee tx
+      }
+
+act :: Outside -> Amount -> Amount -> Action -> Ledger -> Maybe Ledger
+act o payment cost a l = case a of
+  Transfer -> Just l
+
+  List who new' -> do
+    guard (proper (net o) (height l) new')
+    Just (putGoods (toInteger (Map.size (goods l))) (Goods who new' 0 0 0) l)
+
+  Buy g who n -> do
+    x <- Map.lookup g (goods l)
+    guard (n > 0 && height l <= expiresAt (listing x))
+    guard (sold x + n <= maxUnits (listing x))
+    guard (payment == n * price (listing x))
+    Just . hold (seller x) (Sales g) (n * upfront (listing x))
+         . give g who n
+         . putGoods g x {sold = sold x + n} $ l
+
+  Send g from to n -> give g to n <$> takeFrom g from n l
+
+  Present g who n -> do
+    x <- Map.lookup g (goods l)
+    guard (height l <= expiresAt (listing x))
+    l' <- takeFrom g who n l
+    Just l' { orders = Map.insert (nextOrder l) (Presented g who n (height l)) (orders l)
+            , nextOrder = nextOrder l + 1 }
+
+  Fulfil who i -> do
+    p <- Map.lookup i (orders l)
+    x <- Map.lookup (item p) (goods l)
+    guard (who == seller x)
+    Just (handOver (item p) x (count p) 0 l {orders = Map.delete i (orders l)})
+
+  Cancel who i -> do
+    p <- Map.lookup i (orders l)
+    x <- Map.lookup (item p) (goods l)
+    guard (who == seller x || who == holder p && height l >= since p + 30)
+    Just (give (item p) (holder p) (count p) l {orders = Map.delete i (orders l)})
+
+  Redeem order -> redeem order cost l
+
+  Refund g who n -> do
+    x <- Map.lookup g (goods l)
+    guard (height l > expiresAt (listing x))
+    l' <- takeFrom g who n l
+    Just . hold who Repaid (n * backing (listing x))
+         . putGoods g x {refunded = refunded x + n} $ l'
+
+  Collect who from -> Just l {held = Map.delete (who, from) (held l)}
+
+  Deploy program -> do
+    guard (Bytes.length program <= 24576)
+    Just l {contracts = Map.insert (toInteger (Map.size (contracts l))) (Contract program "" 0) (contracts l)}
+
+  Call who c message -> call o 0 (Person who) c payment message l
+
+-- | The seller hands over the goods: the units are burned, and the IANI locked
+-- behind them is held for the seller, less any fee taken from it.
+handOver :: GoodsId -> Goods -> Units -> Amount -> Ledger -> Ledger
+handOver g x n cost =
+  hold (seller x) (Sales g) (n * backing (listing x) - cost)
+    . putGoods g x {handedOver = handedOver x + n}
+
+-- | One scan: the holder signed the order, and the fee comes out of what is locked.
+redeem :: Order -> Amount -> Ledger -> Maybe Ledger
+redeem order cost l = do
+  x <- Map.lookup (orderItem order) (goods l)
+  guard (orderTo order == seller x && height l <= expiresAt (listing x))
+  guard (cost <= orderSize order * backing (listing x))
+  l' <- takeFrom (orderItem order) (orderFrom order) (orderSize order) l
+  Just (handOver (orderItem order) x (orderSize order) cost
+    l' {used = Map.insert (orderFrom order, orderNo order) (orderLast order) (used l')})
+```
+
+The small functions `hold`, `give`, `takeFrom` and `putGoods` add to or take from one entry of the ledger. `takeFrom` gives `Nothing` when there is not enough.
+
+#### 7.5.6 Smart Contracts
+
+Contracts are written in Rust and compiled to WebAssembly. To the ledger, a contract is a function. It is given a message and its own saved state, and returns its new state and a list of things it asks for:
+
+```haskell
+data Caller = Person Key | Program ContractId
+  deriving (Eq, Ord, Show)
+
+-- | Everything a contract is told. It can see nothing else.
+data Input = Input
+  { caller   :: Caller
+  , attached :: Amount      -- IANI sent with the call
+  , message  :: Message
+  , now      :: Height
+  , balance  :: Amount      -- its own IANI, with what was attached
+  } deriving (Eq, Ord, Show)
+
+-- | Everything a contract can ask for.
+data Effect
+  = Pay Key Amount                    -- held until the key's owner collects it
+  | Ask ContractId Amount Message     -- call another contract
+  deriving (Eq, Ord, Show)
+
+-- | Runs a contract, saves its new state, and only then does what it asked.
+-- If any part fails, all of it does.
+call :: Outside -> Integer -> Caller -> ContractId -> Amount -> Message -> Ledger -> Maybe Ledger
+call o depth who c amount msg l = do
+  guard (depth < 1024)
+  k <- Map.lookup c (contracts l)
+  let total = funds k + amount
+  (store', effects) <- execute o (code k) (Input who amount msg (height l) total) (store k)
+  let saved = l {contracts = Map.insert c k {store = store', funds = total} (contracts l)}
+  foldM (perform o depth c) saved effects
+
+perform :: Outside -> Integer -> ContractId -> Ledger -> Effect -> Maybe Ledger
+perform o depth c l effect = case effect of
+  Pay who n    -> hold who (Paid c) n <$> withdraw n
+  Ask to n msg -> withdraw n >>= call o (depth + 1) (Program c) to n msg
+  where
+    withdraw n = do
+      k <- Map.lookup c (contracts l)
+      guard (0 <= n && n <= funds k)
+      Just l {contracts = Map.insert c k {funds = funds k - n} (contracts l)}
+```
+
+Four things follow from this shape:
+
+- **A contract cannot be interrupted.** Its new state is saved before anything it asked for is done, so nobody can call back into it halfway through.
+- **It touches only its own.** It sees what is in `Input` and nothing else, and it can pay out only what it holds.
+- **It is all or nothing.** If one call in a chain of calls fails, all of them are undone.
+- **It gives the same answer everywhere.** The WebAssembly it may use has no floating point, clock, randomness, files, network or threads.
+
+`execute` stops with `Nothing` when the gas runs out.
+
+#### 7.5.7 Blocks and Difficulty
+
+```haskell
+subsidy :: Height -> Amount
+subsidy h
+  | h == 0 = 0
+  | h <= 43200 = scheduled * h `div` 43200
+  | otherwise = scheduled
+  where
+    scheduled = 250 * 100000000 `div` 2 ^ ((h - 1) `div` 2000000)
+
+-- ...
+
+-- | Before the first block there is nothing, not even one coin.
+empty :: Ledger
+empty = Ledger 0 Set.empty Set.empty 0 Map.empty Map.empty Map.empty Map.empty 0 Map.empty Map.empty 0
+
+-- | A block is valid when every transaction in it is, one after another.
+block :: Outside -> Key -> [Tx] -> Ledger -> Maybe Ledger
+block o miner txs l = do
+  guard (sum (map (weight o) txs) <= 4194304)
+  close miner <$> foldM step (open l) txs
+  where step l' tx = apply o l' tx <$ guard (null (refusals o l' tx))
+
+open :: Ledger -> Ledger
+open l = l {height = h, used = Map.filter (>= h) (used l)}
+  where h = height l + 1
+
+close :: Key -> Ledger -> Ledger
+close miner l = hold miner (Mined (height l)) (subsidy (height l) + fees l) l {fees = 0}
+```
+
+For the block after one at height `h` with time `t`, where block 1 has target `T1` and time `t1`, all times in seconds:
+
+```text
+target = T1 * 2 ^ ((t - t1 - 120 * (h - 1)) / 43200)
+work   = floor(2^256 / (target + 1))
+```
+
+The power of two is worked out in whole numbers, with the polynomial of Bitcoin Cash's `aserti3-2d`. The target never passes the easiest one the network allows. A block counts when `RandomX(key, header, nonce)` is at most its target, and the chain with the largest sum of `work` is the one to follow.
+
+#### 7.5.8 Laws
+
+These hold after every block, whatever anyone sends:
+
+```haskell
+laws :: [(String, Ledger -> Bool)]
+laws =
+  [ ("supply",  \l -> supply l == sum (map subsidy [1 .. height l]))
+  , ("debts",   \l -> pool l >= 0 && all (> 0) (held l) && all (> 0) (units l)
+                        && all ((>= 0) . funds) (contracts l))
+  , ("backing", \l -> and [unitsOf g l == outstanding x | (g, x) <- Map.toList (goods l)])
+  , ("limit",   \l -> and [sold x <= maxUnits (listing x) | x <- Map.elems (goods l)])
+  , ("half",    \l -> and [2 * upfront (listing x) <= price (listing x) | x <- Map.elems (goods l)])
+  , ("exit",    \l -> and [isJust (refundOf g who n l) | ((g, who), n) <- Map.toList (units l), ended g l])
+  ]
+  where
+    unitsOf g l = sum [n | ((g', _), n) <- Map.toList (units l), g' == g]
+                    + sum [count p | p <- Map.elems (orders l), item p == g]
+    ended g l = or [height l > expiresAt (listing x) | x <- maybeToList (Map.lookup g (goods l))]
+    refundOf g who n l = act nowhere 0 0 (Refund g who n) l
+    nowhere = error "a refund depends on nothing outside the ledger"
+```
+
+These hold for every single transaction:
+
+```haskell
+steps :: [(String, Ledger -> Tx -> Ledger -> Bool)]
+steps =
+  [ ("forever",  \a _ b  -> coins a `Set.isSubsetOf` coins b && spent a `Set.isSubsetOf` spent b)
+  , ("spending", \a tx b -> Set.size (spent b) == Set.size (spent a) + length (markers tx))
+  , ("supply",   \a _ b  -> supply a == supply b)
+  , ("terms",    \a _ b  -> and [(seller <$> y) == Just (seller x) && (listing <$> y) == Just (listing x)
+                                 | (g, x) <- Map.toList (goods a), let y = Map.lookup g (goods b)])
+  , ("consent",  \a tx b -> and [who `elem` signers (action tx) || byOrder who tx
+                                 | ((g, who), n) <- Map.toList (units a), Map.findWithDefault 0 (g, who) (units b) < n])
+  , ("timing",   \a tx b -> and [height a > expiresAt (listing x)
+                                 | (g, x) <- Map.toList (goods a), (refunded <$> Map.lookup g (goods b)) > Just (refunded x)]
+                          && and [who == seller x || height a >= since p + 30
+                                 | Cancel who i <- [action tx], Map.notMember i (orders b)
+                                 , p <- maybeToList (Map.lookup i (orders a)), x <- maybeToList (Map.lookup (item p) (goods a))])
+  ]
+  where
+    byOrder who tx = case action tx of
+      Redeem order -> orderFrom order == who
+      _            -> False
+```
+
+In words:
+
+| Law | What it promises |
+|---|---|
+| `supply` | IANI comes only from block rewards. None is made or lost anywhere else |
+| `debts` | Nobody, no contract and not even the private pool can go below zero |
+| `backing` | Every unit of a goods token that exists has its IANI locked behind it |
+| `limit`, `half` | A seller cannot sell more than was listed, or take more than half at sale |
+| `exit` | Once a listing ends, everyone who holds a unit can take the locked IANI back |
+| `forever`, `spending` | A coin or a marker is never erased, and every spend leaves its marker |
+| `terms` | A listing's seller and terms never change |
+| `consent` | Nobody's goods tokens move without their signature |
+| `timing` | No refund before a listing ends, and no way to withdraw before the seller has had 30 blocks |
+
+**Why `supply` holds.** Take any transaction. Let `F` be its fee, `L` what leaves the pool, `P = L - F` its payment, `n` the units, `u` the upfront part of the price and `b` the locked part. Each row adds up to zero:
+
+| Transaction | Pool | Held | Locked | Contracts | Fees |
+|---|---|---|---|---|---|
+| Transfer, list, send, present, cancel, deploy | `-F` | | | | `+F` |
+| Buy, where `P = n(u + b)` | `-F - P` | `+nu` | `+nb` | | `+F` |
+| Fulfil | `-F` | `+nb` | `-nb` | | `+F` |
+| Redeem in one scan | | `+nb - F` | `-nb` | | `+F` |
+| Refund | `-F` | `+nb` | `-nb` | | `+F` |
+| Collect an amount `a` | `+a - F` | `-a` | | | `+F` |
+| Call, paying out `x` | `-F - P` | `+x` | | `+P - x` | `+F` |
+| Anything that could not be completed | `-F - P` | `+P` | | | `+F` |
+
+Ending a block moves the fees to what is held for the miner and adds the block's new coins, and nothing else. The ledger starts empty. So after every block, the total is exactly the sum of the rewards so far.
+
+**What this rests on.** The table counts what is public. The coins inside the pool add up to `pool` as well, because the statement in 7.5.3 balances. That part is only as good as the proofs. If the proof system were broken, someone could make coins inside the pool unseen, but `debts` still caps what could ever come out at what went in.
+
+#### 7.5.9 Proof Systems
+
+Two proof systems are used, each where it fits:
+
+| | Coins | Apps |
+|---|---|---|
+| Proof system | Halo 2, as in Zcash's Orchard | Groth16, on the curve BLS12-381 |
+| Setup | None, so there is no secret to leak | A ceremony for every app's circuit |
+| Size of a proof | 2,720 bytes, plus 2,272 for each action | 192 bytes, whatever is proved |
+| If it fails | Coins could be made unseen, for everyone | One app's own funds are at risk |
+
+Groth16 proofs are the smallest in wide use, and quick to check. They come at a price: someone has to run a setup for each circuit, and anyone who kept its secret could prove things that are false. With at least one honest person in the ceremony, no such secret survives. On a private network, a bad setup for the coin itself could not be seen from outside, so IANI's coins do not take that risk. An app can, because a contract can never pay out more than was put into it.
+
+A contract checks a Groth16 proof `(A, B, C)` for public inputs `x1 ... xn` with one built-in function. It accepts when
+
+```text
+e(A, B) = e(alpha, beta) * e(K0 + x1*K1 + ... + xn*Kn, gamma) * e(C, delta)
+```
+
+where `alpha`, `beta`, `gamma`, `delta` and `K0 ... Kn` are the app's verifying key. The function also refuses:
+
+- A point that is not on the curve, or not in the right subgroup
+- An input that is not below the size of the field
+- A key whose `delta` is the same as its `gamma`, or is the curve's generator, which is the mark of a setup that was never finished
+
+Anyone can turn one valid Groth16 proof into another that says the same thing. So an app remembers a marker from the public inputs and never the proof itself, and the inputs name the transaction the proof is for.
 
 ## 8. Future Development
 
@@ -1247,6 +1797,9 @@ The test of sovereignty is not whether the network can make its founders wealthy
 - doomgeneric. https://github.com/ozkl/doomgeneric
 - ASERT difficulty algorithm. https://reference.cash/protocol/forks/2020-11-15-asert
 - Zcash Protocol Specification. https://zips.z.cash/protocol/protocol.pdf
+- Groth, J. (2016). "On the Size of Pairing-Based Non-interactive Arguments." https://eprint.iacr.org/2016/260
+- Knispel, A. et al. (2024). "Formal Specification of the Cardano Blockchain Ledger, Mechanized in Agda." https://doi.org/10.4230/OASIcs.FMBC.2024.2
+- WebAssembly Specification. https://webassembly.github.io/spec/
 
 **Cultural Preservation**
 

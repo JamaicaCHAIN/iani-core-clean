@@ -375,6 +375,7 @@ A transaction pays 25 atomic units for each unit of weight, plus the computing i
 | Node | Standalone chain on the Polkadot SDK, using the rules crate |
 | Lab chain | One-machine reference chain, to check the node against |
 | Second version of the rules | Haskell, in `model/`, outside the node |
+| Formal specification | Haskell that can be run, in `model/Spec.hs`, and word for word in section 7.5 of the whitepaper |
 | JamExplorer | Haskell, in `explorer/`. Recomputes every balance from the blocks with the rules in `model/` |
 | Mining library | RandomX reference implementation through a thin Rust wrapper |
 | Sovereignty | IANI's own development kit (section 10) |
@@ -388,6 +389,12 @@ Given the same successful transactions, the lab chain and the networked node mus
 - Each goods token is redeemed or refunded at most once.
 - A failed transaction changes nothing except the fee. A reorganisation undoes everything it should.
 - Replayed, wrong-network and unauthorised transactions fail.
+
+### The formal specification
+
+`model/Spec.hs` states the full design: private coins, held amounts, goods tokens, contracts and blocks. `model/Laws.hs` checks it in two ways. It tries every sequence of up to four moves from three starting points in a small world, and then takes long random walks. Every state must obey the laws, and every cheating transaction must be refused. The cryptography is a stand-in there: a node reads the secret and checks the statement directly. So this tests the rules, not the proofs. A search of a small world is strong evidence and not a proof for every size.
+
+The listing rules and the coin schedule are shared with `model/Rules.hs`, which is compared with the Rust.
 
 No new cryptography is invented here. Dependencies are pinned, and public releases are reproducible, with checksums.
 
@@ -455,7 +462,7 @@ It is programmatic. Wallet providers, developers and apps already on the chain c
 - **Upgrades** belong to a single contract. One that can be changed or paused says so, and waits at least 7 days before a change takes effect.
 - **Repairs happen in the contract.** The chain does not reverse history for one.
 
-How contracts execute, and how they work with private coins, is question Q in [decisions.md](decisions.md#open).
+Contracts are written in Rust and compiled to WebAssembly. A contract is a function from its state and a message to its new state and a list of requests. The network saves the new state first and carries out the requests after, so nobody can call back into a contract halfway through. Its state and the IANI it holds are public. People pay into it from private coins, and what it pays out is held until collected. Section 7.5.6 of the whitepaper has the exact rules. The choice of engine is question Q in [decisions.md](decisions.md#open).
 
 ### 10.4 What people can build
 
@@ -489,7 +496,22 @@ A gift that each person can take once works like this:
 
 A proof shows that a rule was met. It cannot show that the issuer told the truth, or stop an issuer giving one person two credentials. People without a capable phone need another route that is just as private.
 
-### 11.3 Rules for private data
+### 11.3 Which proofs
+
+Coins use Halo 2, through Orchard. Apps check Groth16 proofs [[63]](#references) with a function built into the network. The two compare like this for a private payment with two coins in and two out:
+
+| | Orchard, Halo 2 | The same with Groth16 |
+|---|---:|---:|
+| Proofs | 7,264 bytes | 768 bytes, as four proofs of 192 in Zcash's Sapling format [[48]](#references) |
+| Weight, with the same ledger data | about 14,280 units | about 7,780 units |
+| Payments in a block | about 220 | about 400 |
+| Secret setup | None | One for each circuit |
+
+The difference in weight is real. The reason to stay with Halo 2 for coins is what happens when a setup goes wrong. In February 2026, two live apps were found to have skipped the last step of their Groth16 setup, so anyone could prove anything, and their funds were taken [[64]](#references). In an app, the loss stops at what the app held. In the coin of a private network, it could go unseen.
+
+An app that uses Groth16 publishes its circuit, its verifying key and a record of its setup ceremony. Neither system is safe against a large quantum computer.
+
+### 11.4 Rules for private data
 
 - Proofs are made on the user's own device. A remote prover may see the private inputs, so using one needs clear consent.
 - Private data stays out of logs, web addresses, analytics and crash reports.
@@ -793,3 +815,5 @@ Links were consulted in December 2026. Cited projects are precedents, not endors
 60. [DOOM source code, fixed-point arithmetic](https://github.com/id-Software/DOOM/blob/master/linuxdoom-1.10/m_fixed.c)
 61. [doomgeneric](https://github.com/ozkl/doomgeneric)
 62. [Doom source code, release and licence history](https://www.doomwiki.org/wiki/Doom_source_code)
+63. [Groth, "On the Size of Pairing-based Non-interactive Arguments"](https://eprint.iacr.org/2016/260)
+64. [zkSecurity, the Groth16 setup exploits of 2026](https://blog.zksecurity.xyz/posts/groth16-setup-exploit/)
