@@ -2,8 +2,8 @@
 --
 -- The rules for goods and payments are 'Rules', the same ones that are tested
 -- against the Rust. This adds what only the node has: fees for computation,
--- failed transactions that still pay, and accounts that are forgotten when
--- they are empty.
+-- failed transactions that still pay, and what it remembers about accounts that
+-- are empty.
 module Ledger
   ( Block (..)
   , Result (..)
@@ -129,7 +129,12 @@ runBlock setup before block = do
       | otherwise = b
     next (books, results) (tx, size, cost) = do
       (after, outcome) <- runTx net books tx size cost
-      Right (releaseLegacy after, (books, outcome) : results)
+      Right (releaseLegacy (forgetLegacy tx after), (books, outcome) : results)
+    -- Version 1 forgot an account that was empty, and with it the count of its
+    -- transactions. Version 2 keeps the count (open question J).
+    forgetLegacy (Signed me _ _ _ _) b
+      | legacy setup, coinsOf b me == 0 = b {counters = Map.delete me (counters b)}
+    forgetLegacy _ b = b
 
 -- | Runs one transaction. 'Left' if it may not be in a block at all.
 runTx :: Network -> Books -> Sent -> Integer -> Amount -> Either String (Books, (Amount, Outcome))
@@ -140,10 +145,10 @@ runTx net books tx size cost = case tx of
     | counted /= counterOf books me -> Left ("Transaction " ++ show counted ++ " of " ++ toAddress me ++ " is out of order.")
     | Do _ (Collect ref) <- asked, available books me ref == 0 -> Left "This amount cannot be collected."
     | Do _ (Collect ref) <- asked, available books me ref < fee -> Left "The held amount cannot cover the fee."
-    | Do _ (Collect ref) <- asked -> Right (forget me (collectAfterFee me ref fee books), (fee, Done))
+    | Do _ (Collect ref) <- asked -> Right (collectAfterFee me ref fee books, (fee, Done))
     -- An ordinary fee may not empty the account.
     | coinsOf books me <= fee -> Left (toAddress me ++ " cannot pay the fee.")
-    | otherwise -> Right (forget me after, (fee, outcome))
+    | otherwise -> Right (after, (fee, outcome))
     where
       fee = 100 * size + cost + extra
       paid = charge me fee books
@@ -160,13 +165,6 @@ runTx net books tx size cost = case tx of
       -- The lab ledger refuses to pay nothing. The node lets it through.
       allowed (Pay _ _) = [Zero]
       allowed _ = []
-
--- | The node forgets an account that is empty, and with it the count of its
--- transactions (open question J).
-forget :: Person -> Books -> Books
-forget who books
-  | coinsOf books who == 0 = books {counters = Map.delete who (counters books)}
-  | otherwise = books
 
 -- Storage --------------------------------------------------------------------
 
@@ -195,15 +193,16 @@ storage setup b =
     waiting = sum [n | (Reward _, (_, n)) <- Map.toList (claims b)]
     behind = sum (map locked (Map.elems (goods b))) + sum (map snd (Map.elems (claims b))) - waiting
     issued = sum (coins b) + waiting + behind
-    everyone = give (escrowAccount setup) behind (give (rewardsAccount setup) waiting (coins b))
+    everyone = give (escrowAccount setup) behind (give (rewardsAccount setup) waiting (coins b)) `Map.union` (0 <$ counters b)
     -- Transactions sent, three counts of what keeps the account alive, then
-    -- the balance. IANI uses none of the other three kinds of balance.
+    -- the balance. A balance is one reason to keep it. Since version 2, having
+    -- sent a transaction is another. IANI uses none of the other three kinds of balance.
     account who n =
       B.concat
         [ putU32 (counterOf b who)
         , putU32 0
-        , putU32 1
-        , putU32 0
+        , putU32 (if n > 0 then 1 else 0)
+        , putU32 (if counterOf b who > 0 && not (legacy setup) then 1 else 0)
         , putU128 n
         , putU128 0
         , putU128 0

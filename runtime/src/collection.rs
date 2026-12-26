@@ -34,6 +34,18 @@ type OrdinaryPayment = FungibleAdapter<Balances, FeesToMiner<Runtime>>;
 )]
 pub struct CheckCollection(#[codec(compact)] pub Nonce);
 
+/// Keeps the account's transaction count after its balance reaches zero.
+///
+/// The SDK deletes an account that nothing refers to, count included. Its next
+/// transaction would then start from zero again, and anyone could resend an old
+/// signed one. One reference, added with the first transaction, prevents that.
+/// Nothing removes it. An account that has never signed has no count to lose.
+fn remember(who: &AccountId) {
+    if System::sufficients(who) == 0 {
+        System::inc_sufficients(who);
+    }
+}
+
 impl TransactionExtension<RuntimeCall> for CheckCollection {
     const IDENTIFIER: &'static str = "CheckCollection";
     type Implicit = ();
@@ -92,6 +104,8 @@ impl TransactionExtension<RuntimeCall> for CheckCollection {
             Ok(Some(who))
         } else {
             OrdinaryNonce::prepare_nonce_for_account(&who, self.0)?;
+            // Before the fee or the call can empty the account.
+            remember(&who);
             Ok(None)
         }
     }
@@ -108,11 +122,10 @@ impl TransactionExtension<RuntimeCall> for CheckCollection {
             if result.is_err() {
                 return Err(InvalidTransaction::Payment.into());
             }
-            // Exactly the fee can leave no account. The consumed reference
-            // prevents collecting it again without storing an empty account.
-            if System::account_exists(&who) {
-                System::inc_account_nonce(who);
-            }
+            // Exactly the fee can leave a new account empty. Its count still
+            // has to advance, because a seller's record can be filled again.
+            remember(&who);
+            System::inc_account_nonce(who);
         }
         Ok(Weight::zero())
     }
