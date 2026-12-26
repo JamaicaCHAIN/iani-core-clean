@@ -10,6 +10,8 @@
 
 extern crate alloc;
 
+mod engine_account;
+
 #[cfg(feature = "std")]
 include!(concat!(env!("OUT_DIR"), "/wasm_binary.rs"));
 
@@ -154,8 +156,11 @@ mod runtime {
     pub type Mining = pallet_iani_mining;
     #[runtime::pallet_index(5)]
     pub type Goods = pallet_iani_goods;
-    // Trial.
+    // Trial. Its number must be lower than the engine's, see `engine_account`.
     #[runtime::pallet_index(6)]
+    pub type EngineAccount = engine_account;
+    // Trial.
+    #[runtime::pallet_index(7)]
     pub type Revive = pallet_revive;
 }
 
@@ -313,15 +318,18 @@ impl pallet_revive::Config for Runtime {
     type UploadOrigin = frame_system::EnsureSigned<AccountId>;
     type InstantiateOrigin = frame_system::EnsureSigned<AccountId>;
     type FindAuthor = Miner;
-    /// Contracts count atomic units, as everything else here does. Ethereum
-    /// wallets expect 18 decimals, and the 10^10 that would take does not fit in
-    /// this setting.
+    /// Contracts count atomic units, as everything else here does: a contract
+    /// that is sent 1 IANI sees 100,000,000. Any larger ratio makes the engine
+    /// destroy and create atomic units to give contracts fractions of them, and
+    /// the 10^10 that Ethereum's 18 decimals would take does not fit here.
     type NativeToEthRatio = ConstU32<1>;
     type FeeInfo = pallet_revive::evm::fees::Info<Address, Signature, EthExtraImpl>;
     type AutoMap = frame_support::traits::ConstBool<true>;
     /// Anything the engine rounds away goes to the miner.
     type OnBurn = FeesToMiner<Runtime>;
 }
+
+impl engine_account::Config for Runtime {}
 
 /// Quick blocks and short waits, for trying things on a few machines.
 pub const LAB: &str = "lab";

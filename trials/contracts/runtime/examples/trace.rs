@@ -726,8 +726,7 @@ fn main() {
                 people: (1..=4).map(|n| Pair::from_seed(&[n; 32])).collect(),
                 contracts: vec![],
                 height: 0,
-                // The engine makes one atomic unit for its own account at the start.
-                issued: 1,
+                issued: 0,
                 answer: vec![],
             };
             world.open();

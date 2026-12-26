@@ -1,6 +1,6 @@
 # Contracts trial
 
-Can people build and deploy their own contracts on IANI? This puts a contract engine, the Polkadot SDK's `pallet-revive`, into a copy of IANI's runtime and tries it. It is not part of the node, not for real money, and settles nothing: which engine IANI uses is still open.
+Can people build and deploy their own contracts on IANI? This puts a contract engine, the Polkadot SDK's `pallet-revive`, into a copy of IANI's runtime and tries it. It is not part of the node and not for real money. On 2026-12-26 the owner chose this engine, with contracts in Rust on PolkaVM.
 
 The node's own source is used unchanged. `runtime/src/lib.rs` is a copy of the real runtime, and the parts that differ are marked "Trial".
 
@@ -23,6 +23,7 @@ wasm-speed/run.sh           # the same sums in a WebAssembly engine
 | `haskell/Evm.hs` | The Ethereum machine, written from its published rules |
 | `haskell/Main.hs` | Compares it with what the engine did |
 | `haskell/Explore.hs` | A small model checker: tries every short sequence of actions on a compiled contract |
+| `runtime/tests/` | What accounts may do, and that contracts never change the supply |
 | `runtime/examples/trace.rs` | Runs the contracts and random programs in IANI blocks, and writes down the results |
 
 ## What it found, 2026-12-26
@@ -33,10 +34,13 @@ wasm-speed/run.sh           # the same sums in a WebAssembly engine
 
 **The stall's money rules hold** in all 3,388 situations that up to 7 actions can reach. The same checker finds the theft in a contract written badly on purpose. The engine does not stop such a theft by itself.
 
-What would need deciding or changing before IANI could use this engine:
+Two problems are fixed here, and `runtime/tests/supply.rs` holds both:
 
-- **It creates IANI.** At the start it makes one atomic unit for its own account. That breaks the rule that only mining creates IANI. After that the supply always matched what was mined.
-- **8 decimals.** Ethereum wallets and tools expect 18. The engine's setting for the difference cannot hold the 10^10 it needs, so here contracts count atomic units, and Solidity's `1 ether` would mean 10,000,000,000 IANI.
+- **It created IANI.** At the start the engine made one atomic unit for its own account, which breaks the rule that only mining creates IANI. `runtime/src/engine_account.rs` now opens that account empty first, and the engine works without the unit. The supply starts at 0 and always matches what was mined.
+- **8 decimals.** Contracts count atomic units, as the rest of IANI does: a contract that is sent 1 IANI sees 100,000,000. The engine can give contracts smaller fractions, but it destroys and creates atomic units to do so, and its setting cannot hold the 10^10 that Ethereum's 18 decimals would take. This is a proposal. It costs two things: Ethereum wallets would show wrong amounts, and in Solidity `1 ether` would mean 10,000,000,000 IANI.
+
+What is left to decide or change before IANI could use this engine:
+
 - **Balances in contracts are public.** Nothing here fits with private payments yet.
 - **Deploying counts as two transactions** in an account's sequence, which a wallet has to know.
 - **Fees are not tuned.** The engine charged 2 to 13 times the time the longer runs really took on this computer.

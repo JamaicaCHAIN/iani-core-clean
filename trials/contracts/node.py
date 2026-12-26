@@ -83,6 +83,11 @@ def main():
             print("mining until there is IANI to spend", flush=True)
             until("block 22", lambda: height() >= 22, 900)
             genesis = rpc("chain_getBlockHash", 0)
+            # The supply is stored under twox128("Balances") + twox128("TotalIssuance").
+            supply = "0xc2261276cc9d1f8598ea4b6a74b15c2f57c875e4cff74148e4628f264b974c80"
+            made = rpc("state_getStorage", supply, genesis)
+            if int(made or "0x0", 16):
+                sys.exit(f"IANI existed before anything was mined: {made}")
             count = lambda: rpc("system_accountNextIndex", ss58)
             contracts = {}
 
