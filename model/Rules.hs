@@ -242,14 +242,18 @@ refusals net books tx =
     now = height books
 
 -- | Every reason a person cannot do something now, if they must also have
--- @spare@ left over for a fee.
+-- @spare@ left over for a fee. A collection funds itself.
 objections :: Network -> Books -> Person -> Amount -> Action -> [Refusal]
 objections net books me spare wanted =
-  [NotEnoughCoins | cost + spare > coinsOf books me]
+  [NotEnoughCoins | cost + spare > funds]
     ++ [TooBig | cost >= 2 ^ (128 :: Int)]
     ++ broken
   where
     now = height books
+
+    funds = case wanted of
+      Collect ref -> available books me ref
+      _ -> coinsOf books me
 
     cost = case wanted of
       Pay _ amount -> amount
@@ -297,7 +301,15 @@ available b me ref = case Map.lookup ref (claims b) of
 
 -- | Carries out a transaction that 'refusals' allows, and takes its fee.
 perform :: Books -> Tx -> Books
-perform books tx = act (from tx) (action tx) (charge (from tx) (fee tx) books)
+perform books tx = case action tx of
+  Collect ref -> collectAfterFee me ref (fee tx) books
+  wanted -> act me wanted (charge me (fee tx) books)
+  where
+    me = from tx
+
+-- | The owner receives only the remainder. The fee goes into this block's reward.
+collectAfterFee :: Person -> Claim -> Amount -> Books -> Books
+collectAfterFee me ref fee books = charge me fee (act me (Collect ref) books)
 
 -- | Takes a fee and counts one more transaction.
 charge :: Person -> Amount -> Books -> Books

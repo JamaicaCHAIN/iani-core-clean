@@ -139,7 +139,9 @@ runTx net books tx size cost = case tx of
   Signed me counted extra asked _
     | counted /= counterOf books me -> Left ("Transaction " ++ show counted ++ " of " ++ toAddress me ++ " is out of order.")
     | Do _ (Collect ref) <- asked, available books me ref == 0 -> Left "This amount cannot be collected."
-    -- A fee may not empty the account.
+    | Do _ (Collect ref) <- asked, available books me ref < fee -> Left "The held amount cannot cover the fee."
+    | Do _ (Collect ref) <- asked -> Right (forget me (collectAfterFee me ref fee books), (fee, Done))
+    -- An ordinary fee may not empty the account.
     | coinsOf books me <= fee -> Left (toAddress me ++ " cannot pay the fee.")
     | otherwise -> Right (forget me after, (fee, outcome))
     where

@@ -73,7 +73,7 @@ fn demo() {
         ["Kemar", "Tanya", "Miss P", "Devon", "Ann", "Ben"].map(Wallet::insecure_named);
     let mut d = Demo {
         time: 1_798_000_000,
-        chain: Chain::demo_history(Spec::lab(), 12),
+        chain: Chain::new(Spec::lab()),
     };
 
     println!("1. Kemar and Tanya mine on ordinary CPUs. Nobody starts with any IANI.");
@@ -81,7 +81,7 @@ fn demo() {
     for i in 0..60 {
         d.mine(if i % 3 == 0 { &tanya } else { &kemar }, &[]);
     }
-    println!("  The first 12 empty blocks simulate past public rewards to fund ordinary fees.");
+    assert_eq!(d.chain.state().free(&kemar.id()), 0);
     let mut pool = Vec::new();
     for (claim, (owner, _)) in &d.chain.state().claims {
         if *owner == kemar.id() && claim.open(60) {
@@ -209,7 +209,7 @@ fn demo() {
     );
 
     println!("\n7. A second node checks every block from the start.");
-    let mut second = Chain::demo_history(Spec::lab(), 12);
+    let mut second = Chain::new(Spec::lab());
     for height in 1..=d.chain.height() {
         let block = d
             .chain

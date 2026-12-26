@@ -161,7 +161,7 @@ impl State {
     }
 
     /// Runs one transaction. On error nothing has changed. The fee leaves the
-    /// sender here and reaches the miner in `apply_block`.
+    /// held amount or sender here and reaches the miner in `apply_block`.
     pub fn apply_tx(&mut self, p: &Params, chain: &[u8; 32], tx: &Tx) -> Result<(), Error> {
         if tx.chain != *chain {
             return Err(Error::WrongChain);
@@ -176,15 +176,25 @@ impl State {
             return Err(Error::FeeTooLow);
         }
         let next_nonce = tx.nonce.checked_add(1).ok_or(Error::Overflow)?;
-        let spendable = self
-            .free(&tx.from)
-            .checked_sub(tx.fee)
-            .ok_or(Error::InsufficientFunds)?;
-
-        self.apply_call(p, tx.from, spendable, &tx.call)?;
-
+        if let Call::Collect(claim) = tx.call {
+            let net = self
+                .collectible(claim, tx.from)?
+                .checked_sub(tx.fee)
+                .ok_or(Error::InsufficientFunds)?;
+            self.free(&tx.from)
+                .checked_add(net)
+                .ok_or(Error::Overflow)?;
+            self.claims.remove(&claim);
+            self.credit(&tx.from, net);
+        } else {
+            let spendable = self
+                .free(&tx.from)
+                .checked_sub(tx.fee)
+                .ok_or(Error::InsufficientFunds)?;
+            self.apply_call(p, tx.from, spendable, &tx.call)?;
+            self.debit(&tx.from, tx.fee);
+        }
         let sender = self.accounts.entry(tx.from).or_default();
-        sender.free -= tx.fee;
         sender.nonce = next_nonce;
         Ok(())
     }
@@ -278,14 +288,7 @@ impl State {
                 self.goods.insert(*goods, g);
                 self.take_units(*goods, from, *units)?;
             }
-            Call::Collect(claim) => {
-                let amount = self.collectible(*claim, from)?;
-                self.free(&from)
-                    .checked_add(amount)
-                    .ok_or(Error::Overflow)?;
-                self.claims.remove(claim);
-                self.credit(&from, amount);
-            }
+            Call::Collect(_) => unreachable!("collections pay from the record in apply_tx"),
         }
         Ok(())
     }

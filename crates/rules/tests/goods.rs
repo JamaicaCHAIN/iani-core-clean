@@ -33,14 +33,29 @@ fn collect_once(s: &mut State, who: AccountId, claim: Claim, amount: u128) {
 fn an_open_reward_is_not_a_fee_balance() {
     let mut s = State::default();
     mine(&mut s, 2);
+    let reward = Claim::Reward(2);
+    assert_eq!(s.free(&MINER), 0);
     assert_eq!(
-        send(&mut s, MINER, Call::Collect(Claim::Reward(2))),
+        send(&mut s, MINER, Call::Transfer { to: ANN, amount: 1 }),
         Err(Error::InsufficientFunds)
     );
+    let gross = iani_rules::emission::subsidy(1);
+    assert_eq!(s.claims[&reward], (MINER, gross));
+    let tx = Tx {
+        chain: CHAIN,
+        from: MINER,
+        nonce: 0,
+        fee: 20_000,
+        valid_until: u64::MAX,
+        call: Call::Collect(reward),
+    };
+    s.apply_block(&P, &CHAIN, ANN, [&tx]).unwrap();
+    assert_eq!(s.free(&MINER), gross - tx.fee);
     assert_eq!(
-        s.claims[&Claim::Reward(2)],
-        (MINER, iani_rules::emission::subsidy(1))
+        s.claims[&Claim::Reward(4)],
+        (ANN, iani_rules::emission::subsidy(3) + tx.fee)
     );
+    assert_eq!(send(&mut s, MINER, tx.call), Err(Error::Unavailable));
     s.audit().unwrap();
 }
 
@@ -72,7 +87,7 @@ fn jerk_chicken(expires_at: u64) -> Listing {
     Listing {
         symbol: b"JERK".to_vec(),
         redeems_for: "One quarter jerk chicken with festival".into(),
-        price: 800,
+        price: 800_000,
         upfront_bps: 2_500,
         max_units: 10,
         expires_at,
@@ -143,10 +158,10 @@ fn buy_present_and_eat() {
     assert_eq!(s.free(&COOK), cook);
     assert_eq!(
         s.claims[&Claim::Seller(0)],
-        (COOK, 400),
-        "a quarter of 1600 up front"
+        (COOK, 400_000),
+        "a quarter of 1,600,000 up front"
     );
-    assert_eq!(s.goods[&0].escrow, 1_200);
+    assert_eq!(s.goods[&0].escrow, 1_200_000);
 
     // It trades like any token: Ann gives one to Bob, and Bob eats.
     send(
@@ -167,9 +182,9 @@ fn buy_present_and_eat() {
     );
     send(&mut s, COOK, Call::Fulfil { redemption: 0 }).unwrap();
     assert_eq!(s.goods[&0].redeemed, 1);
-    assert_eq!(s.goods[&0].escrow, 600);
-    assert_eq!(s.claims[&Claim::Seller(0)], (COOK, 1000));
-    collect_once(&mut s, COOK, Claim::Seller(0), 1000);
+    assert_eq!(s.goods[&0].escrow, 600_000);
+    assert_eq!(s.claims[&Claim::Seller(0)], (COOK, 1_000_000));
+    collect_once(&mut s, COOK, Claim::Seller(0), 1_000_000);
     assert_eq!(
         send(&mut s, COOK, Call::Fulfil { redemption: 0 }),
         Err(Error::UnknownRedemption),
@@ -208,7 +223,7 @@ fn seller_disappears_and_holder_is_repaid() {
     );
     send(&mut s, ANN, refund.clone()).unwrap();
     assert_eq!(s.goods[&0].escrow, 0);
-    collect_once(&mut s, ANN, Claim::Refund(0, 1), 600);
+    collect_once(&mut s, ANN, Claim::Refund(0, 1), 600_000);
     assert_eq!(send(&mut s, ANN, refund), Err(Error::InsufficientUnits));
 }
 
@@ -382,4 +397,31 @@ fn random_use_never_breaks_the_books() {
         }
     }
     assert!(done.iter().all(|&n| n > 20), "barely exercised: {done:?}");
+}
+
+#[test]
+fn cannot_top_up_a_small_claim_even_with_spendable_coins() {
+    let mut s = funded();
+    let claim = Claim::Reward(3);
+    let gross = s.claims[&claim].1;
+    let mut tx = Tx {
+        chain: CHAIN,
+        from: MINER,
+        nonce: s.nonce(&MINER),
+        fee: gross + 1,
+        valid_until: u64::MAX,
+        call: Call::Collect(claim),
+    };
+    let before = s.clone();
+    for _ in 0..1000 {
+        assert_eq!(s.apply_tx(&P, &CHAIN, &tx), Err(Error::InsufficientFunds));
+    }
+    assert_eq!(s, before);
+    mine(&mut s, 100);
+    assert_eq!(s.claims[&claim], (MINER, gross));
+    tx.fee = gross;
+    s.apply_block(&P, &CHAIN, ANN, [&tx]).unwrap();
+    assert_eq!(s.free(&MINER), before.free(&MINER));
+    assert!(!s.claims.contains_key(&claim));
+    s.audit().unwrap();
 }
