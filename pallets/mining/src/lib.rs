@@ -158,7 +158,9 @@ pub mod pallet {
             );
             let (owner, amount) = Rewards::<T>::get(opens).ok_or(DispatchError::Unavailable)?;
             ensure!(&owner == who, DispatchError::BadOrigin);
-            T::Currency::transfer(&Self::pot(), who, amount, Preservation::Expendable)?;
+            if amount > 0 {
+                T::Currency::transfer(&Self::pot(), who, amount, Preservation::Expendable)?;
+            }
             Rewards::<T>::remove(opens);
             Ok(amount)
         }

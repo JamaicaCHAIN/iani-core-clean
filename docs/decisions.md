@@ -40,13 +40,13 @@ Each one can still change before a public network exists. After that, changing a
 | 30 | Nodes find each other the way Bitcoin's do: built-in seeds, DNS seeds, asking peers, and remembering peers between runs. A node can also ask the router to open its port, but only when told to. | The owner asked for Bitcoin's methods on December 24, 2026. Bitcoin opens the port by default. This node is not audited, so the person running it decides. |
 | 31 | LIGNUM is a separate product with its own closed-source repository. IANI stays open source, and publishes the bytes a wallet must produce. | Chosen by the owner on December 25, 2026, to keep the wallet and the network apart. |
 | 35 | JamExplorer is written in Haskell. It works out every balance and goods token from the blocks with the rules in `model/`, and compares them with the node's. | Chosen by the owner on December 25, 2026, so that Haskell runs as part of IANI and not only in tests. An explorer that repeats what a node says cannot notice a node that is wrong. The chain does not depend on it. |
+| 38 | The fee for collecting comes from the held amount, as required by whitepaper section 2.1.3. | The first miner has no spendable IANI. Charging the account would prevent the first collection. The ordinary fee still goes to the miner of the collecting block. |
 
 ### Decision 29 on public accounts
 
-Runtime 2 implements the holding and ownership checks with existing public accounts. The lab demo and comparison tests simulate a short history of earlier public reward payments to fund normal fees. A fresh network has no such history. Do not launch it until the owner resolves the first fee.
+Runtime 2 implements the holding and ownership checks with existing public accounts. Decision 38 lets an empty account collect. Held amounts never lapse. The [design](design.md) marks the consequence for amounts below the fee as Proposed.
 
-- Should collection pay the normal fee from the amount, as the whitepaper says and the design proposes? What happens when the amount cannot cover it?
-- Should held amounts ever lapse, and should a wallet collect separately or in batches?
+- Very small amounts cannot be collected alone at the current fee. Should a wallet eventually be able to combine records despite the link this reveals?
 - How should one-time keys and private output proofs replace the visible public owner and destination? How should a failed private purchase return the price less fees when the public purchase never debits the price on failure?
 
 ## Open

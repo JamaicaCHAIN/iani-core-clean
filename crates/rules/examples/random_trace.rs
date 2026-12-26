@@ -341,15 +341,16 @@ fn main() -> io::Result<()> {
         )?;
         let mut dice = Dice::new(seed);
         let mut state = State::default();
-        // A short empty history under the earlier public rules supplies
-        // transaction fees. All balances come from scheduled mining.
-        for height in 1..=P.maturity + 4 {
-            let miner = PEOPLE[(height as usize - 1) % PEOPLE.len()];
-            state.apply_block(&P, &CHAIN, miner, []).unwrap();
-            if let Some((who, n)) = state.claims.remove(&Claim::Reward(height)) {
-                state.accounts.entry(who).or_default().free += n;
+        // Exercise both a fresh network and balances from the legacy fixture.
+        if seed % 2 == 0 {
+            for height in 1..=P.maturity + 4 {
+                let miner = PEOPLE[(height as usize - 1) % PEOPLE.len()];
+                state.apply_block(&P, &CHAIN, miner, []).unwrap();
+                if let Some((who, n)) = state.claims.remove(&Claim::Reward(height)) {
+                    state.accounts.entry(who).or_default().free += n;
+                }
+                writeln!(out, "history {}", hex(&miner))?;
             }
-            writeln!(out, "history {}", hex(&miner))?;
         }
         for _ in 0..BLOCKS {
             writeln!(out, "block")?;

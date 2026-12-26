@@ -101,8 +101,7 @@ fn sign(from: &Key, call: RuntimeCall, nonce: u32, tip: u128, height: u32) -> Un
         frame_system::CheckTxVersion::new(),
         frame_system::CheckGenesis::new(),
         frame_system::CheckEra::from(era),
-        iani_runtime::CheckCollection,
-        frame_system::CheckNonce::from(nonce),
+        iani_runtime::CheckCollection(nonce),
         frame_system::CheckWeight::new(),
         pallet_transaction_payment::ChargeTransactionPayment::from(tip),
     );
@@ -296,7 +295,7 @@ fn main() -> io::Result<()> {
         writeln!(out, "network {seed}")?;
         genesis().execute_with(|| -> io::Result<()> {
             write_storage(&mut out)?;
-            // Empty historical blocks supply fees from earlier mined balances.
+            // Alternate fresh networks and the legacy replay fixture.
             for height in 1..=BLOCKS + 7 {
                 let miner = if height <= 7 {
                     people[height as usize % 4].id()
@@ -318,7 +317,7 @@ fn main() -> io::Result<()> {
                 let time = UncheckedExtrinsic::new_bare(RuntimeCall::Timestamp(
                     pallet_timestamp::Call::set { now },
                 ));
-                if height <= 7 {
+                if height <= 7 && seed % 2 == 0 {
                     Executive::apply_extrinsic(time).unwrap().unwrap();
                     if let Some((owner, _)) =
                         pallet_iani_mining::Rewards::<Runtime>::get(u64::from(height))

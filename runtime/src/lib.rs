@@ -28,8 +28,7 @@ use frame_support::{
     },
 };
 use frame_system::limits::{BlockLength, BlockWeights};
-use pallet_iani_mining::FeesToMiner;
-use pallet_transaction_payment::{ConstFeeMultiplier, FungibleAdapter, Multiplier};
+use pallet_transaction_payment::{ConstFeeMultiplier, Multiplier};
 use sp_api::impl_runtime_apis;
 use sp_core::{crypto::KeyTypeId, OpaqueMetadata, U256};
 use sp_genesis_builder::PresetId;
@@ -63,7 +62,6 @@ pub type TxExtension = (
     frame_system::CheckGenesis<Runtime>,
     frame_system::CheckEra<Runtime>,
     CheckCollection,
-    frame_system::CheckNonce<Runtime>,
     frame_system::CheckWeight<Runtime>,
     pallet_transaction_payment::ChargeTransactionPayment<Runtime>,
 );
@@ -217,7 +215,7 @@ impl WeightToFee for ComputeFee {
 
 impl pallet_transaction_payment::Config for Runtime {
     type RuntimeEvent = RuntimeEvent;
-    type OnChargeTransaction = FungibleAdapter<Balances, FeesToMiner<Runtime>>;
+    type OnChargeTransaction = collection::Payment;
     type OperationalFeeMultiplier = ConstU8<1>;
     type WeightToFee = ComputeFee;
     /// Same price per byte as the lab chain.

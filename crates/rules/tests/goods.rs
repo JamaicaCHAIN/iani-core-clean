@@ -425,3 +425,25 @@ fn cannot_top_up_a_small_claim_even_with_spendable_coins() {
     assert!(!s.claims.contains_key(&claim));
     s.audit().unwrap();
 }
+
+#[test]
+fn tiny_seller_proceeds_and_refunds_stay_held() {
+    let mut s = funded();
+    let mut listing = jerk_chicken(s.height + 1);
+    listing.price = 800;
+    send(&mut s, COOK, Call::CreateGoods(listing)).unwrap();
+    send(&mut s, ANN, Call::BuyGoods { goods: 0, units: 1 }).unwrap();
+    mine(&mut s, 2);
+    send(&mut s, ANN, Call::Refund { goods: 0, units: 1 }).unwrap();
+    for (who, claim, amount) in [
+        (COOK, Claim::Seller(0), 200),
+        (ANN, Claim::Refund(0, 1), 600),
+    ] {
+        assert_eq!(
+            send(&mut s, who, Call::Collect(claim)),
+            Err(Error::InsufficientFunds)
+        );
+        assert_eq!(s.claims[&claim], (who, amount));
+    }
+    s.audit().unwrap();
+}

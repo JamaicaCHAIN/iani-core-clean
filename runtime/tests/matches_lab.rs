@@ -69,16 +69,19 @@ fn mined_by(who: &AccountId) -> Digest {
 }
 
 fn sign(from: &Pair, call: RuntimeCall) -> UncheckedExtrinsic {
+    sign_with(from, call, System::account_nonce(id(from)), 0)
+}
+
+fn sign_with(from: &Pair, call: RuntimeCall, nonce: u32, tip: u128) -> UncheckedExtrinsic {
     let extension: TxExtension = (
         frame_system::CheckNonZeroSender::new(),
         frame_system::CheckSpecVersion::new(),
         frame_system::CheckTxVersion::new(),
         frame_system::CheckGenesis::new(),
         frame_system::CheckEra::from(Era::Immortal),
-        iani_runtime::CheckCollection,
-        frame_system::CheckNonce::from(System::account_nonce(id(from))),
+        iani_runtime::CheckCollection(nonce),
         frame_system::CheckWeight::new(),
-        pallet_transaction_payment::ChargeTransactionPayment::from(0),
+        pallet_transaction_payment::ChargeTransactionPayment::from(tip),
     );
     let payload = SignedPayload::new(call.clone(), extension.clone()).unwrap();
     let signature = MultiSignature::Sr25519(payload.using_encoded(|bytes| from.sign(bytes)));
@@ -386,15 +389,34 @@ fn refused_collections_leave_the_entire_runtime_unchanged() {
                 .check(&frame_system::ChainContext::<Runtime>::default())
                 .unwrap();
             let info = checked.get_dispatch_info();
+            assert!(checked
+                .validate::<Runtime>(
+                    sp_runtime::transaction_validity::TransactionSource::External,
+                    &info,
+                    len
+                )
+                .is_err());
             assert!(checked.apply::<Runtime>(&info, len).is_err());
             assert_eq!(sp_io::storage::root(sp_runtime::StateVersion::V1), before);
         };
-        // A mature reward alone cannot fund the normal signed fee.
-        refuse(&owner, 4);
-        // Simulate past earnings for both signers so a bad claim cannot
-        // be rejected just because the signer has no fee balance.
+        refuse(&owner, 7);
+        refuse(&other, 6);
+        refuse(&owner, 1);
+        // No previous public payments. Each owner starts with an empty account.
         for (who, opens) in [(&owner, 4), (&other, 5)] {
-            Goods::collect(RuntimeOrigin::signed(id(who)), Claim::Reward(opens)).unwrap();
+            assert_eq!(Balances::balance(&id(who)), 0);
+            let gross = pallet_iani_mining::Rewards::<Runtime>::get(opens)
+                .unwrap()
+                .1;
+            let fees = pallet_iani_mining::Fees::<Runtime>::get();
+            Executive::apply_extrinsic(collect(who, opens))
+                .unwrap()
+                .unwrap();
+            let paid = pallet_iani_mining::Fees::<Runtime>::get() - fees;
+            assert!(paid > 0);
+            assert_eq!(Balances::balance(&id(who)), gross - paid);
+            assert_eq!(System::account_nonce(id(who)), 1);
+            refuse(who, opens);
         }
         refuse(&owner, 7);
         refuse(&other, 6);
@@ -404,5 +426,120 @@ fn refused_collections_leave_the_entire_runtime_unchanged() {
             .unwrap();
         assert_eq!(Balances::total_issuance(), issued);
         refuse(&owner, 6);
+    });
+}
+
+#[test]
+fn pool_rejects_a_flood_and_conflicts_on_both_nonce_and_record() {
+    use frame_support::dispatch::GetDispatchInfo;
+    use sp_runtime::{
+        traits::{Applyable, Checkable},
+        transaction_validity::TransactionSource,
+    };
+    network().execute_with(|| {
+        let owner = person(1);
+        let stranger = person(2);
+        assert_eq!(Balances::total_issuance(), 0);
+        for h in 1..=4 {
+            open_block(h, mined_by(&id(&owner)));
+            Executive::finalize_block();
+        }
+        open_block(5, mined_by(&id(&owner)));
+        let validate = |who: &Pair, opens, nonce, tip| {
+            let xt = sign_with(
+                who,
+                for_node(&Call::Collect(Claim::Reward(opens))),
+                nonce,
+                tip,
+            );
+            let len = xt.encoded_size();
+            let checked = xt
+                .check(&frame_system::ChainContext::<Runtime>::default())
+                .unwrap();
+            checked.validate::<Runtime>(
+                TransactionSource::External,
+                &checked.get_dispatch_info(),
+                len,
+            )
+        };
+        let before = sp_io::storage::root(sp_runtime::StateVersion::V1);
+        let first = validate(&owner, 4, 0, 0).unwrap();
+        assert!(first.requires.is_empty());
+        assert_eq!(first.provides.len(), 2);
+        assert_eq!(first.provides[0], (id(&owner), 0u32).encode());
+        for i in 1..=128 {
+            assert!(validate(&owner, 4, i, 0).is_err());
+            assert!(validate(&owner, 4, 0, 1_000_000 + u128::from(i)).is_err());
+            assert!(validate(&owner, 6, 0, 0).is_err());
+            assert!(validate(&stranger, 4, 0, 0).is_err());
+            assert!(validate(&owner, 0, 0, 0).is_err());
+            assert_eq!(
+                validate(&owner, 4, 0, i.into()).unwrap().provides,
+                first.provides
+            );
+        }
+        assert_eq!(sp_io::storage::root(sp_runtime::StateVersion::V1), before);
+        let xt = sign(&owner, for_node(&Call::Collect(Claim::Reward(4))));
+        Executive::apply_extrinsic(xt).unwrap().unwrap();
+        for i in 0..128 {
+            assert!(validate(&owner, 4, 1, i).is_err());
+        }
+        Executive::finalize_block();
+        let (owed, pot) = Mining::unpaid();
+        assert_eq!(owed, pot);
+        assert_eq!(
+            owed + Balances::balance(&id(&owner)),
+            Balances::total_issuance()
+        );
+    });
+}
+
+#[test]
+fn first_reward_can_cover_exactly_the_fee_but_never_one_unit_more() {
+    use frame_support::dispatch::GetDispatchInfo;
+    use sp_runtime::{
+        traits::{Applyable, Checkable},
+        transaction_validity::TransactionSource,
+    };
+    network().execute_with(|| {
+        let owner = person(1);
+        let who = id(&owner);
+        for h in 1..4 {
+            open_block(h, mined_by(&who));
+            Executive::finalize_block();
+        }
+        open_block(4, mined_by(&who));
+        let gross = pallet_iani_mining::Rewards::<Runtime>::get(4).unwrap().1;
+        let collect = |tip| sign_with(&owner, for_node(&Call::Collect(Claim::Reward(4))), 0, tip);
+        let sample = collect(gross);
+        let base = iani_runtime::TransactionPayment::compute_fee(
+            sample.encoded_size() as u32,
+            &sample.get_dispatch_info(),
+            0,
+        );
+        let tip = gross.checked_sub(base).unwrap();
+        let before = sp_io::storage::root(sp_runtime::StateVersion::V1);
+        let too_much = collect(tip + 1);
+        let len = too_much.encoded_size();
+        let checked = too_much
+            .check(&frame_system::ChainContext::<Runtime>::default())
+            .unwrap();
+        let info = checked.get_dispatch_info();
+        assert!(checked
+            .validate::<Runtime>(TransactionSource::External, &info, len)
+            .is_err());
+        assert!(checked.apply::<Runtime>(&info, len).is_err());
+        assert_eq!(sp_io::storage::root(sp_runtime::StateVersion::V1), before);
+        let exact = collect(tip);
+        assert_eq!(sample.encoded_size(), exact.encoded_size());
+        Executive::apply_extrinsic(exact).unwrap().unwrap();
+        assert!(!System::account_exists(&who));
+        assert!(!pallet_iani_mining::Rewards::<Runtime>::contains_key(4));
+        assert_eq!(pallet_iani_mining::Fees::<Runtime>::get(), gross);
+        Executive::finalize_block();
+        assert_eq!(
+            Mining::unpaid(),
+            (Balances::total_issuance(), Balances::total_issuance())
+        );
     });
 }

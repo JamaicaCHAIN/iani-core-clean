@@ -125,6 +125,7 @@ pub mod pallet {
             units: u64,
             repaid: u128,
         },
+        /// The amount credited after the collection fee.
         Collected {
             owner: T::AccountId,
             claim: Claim,

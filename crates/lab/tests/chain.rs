@@ -111,6 +111,22 @@ fn rewards_wait_for_maturity() {
         (a.id(), 578_703),
         "the first block's reward"
     );
+    assert!(c.state().accounts.is_empty());
+    let first = a.call(c.genesis(), 0, LATER, Call::Collect(Claim::Reward(11)));
+    let time = c.block(&c.tip()).unwrap().header.time + 120;
+    let block = c
+        .mine(b.id(), &[first.clone(), first.clone()], time)
+        .unwrap();
+    assert_eq!(block.txs.len(), 1);
+    c.accept(block, LATER).unwrap();
+    assert_eq!(c.state().free(&a.id()), 578_703 - first.tx.fee);
+    assert_eq!(
+        c.state().claims[&Claim::Reward(22)],
+        (b.id(), iani_rules::emission::subsidy(12) + first.tx.fee)
+    );
+    assert!(!c.state().claims.contains_key(&Claim::Reward(11)));
+    c.state().audit().unwrap();
+
     let mut funded = Chain::demo_history(spec(), 11);
     grow(&mut funded, &a, 11, 120);
     let collect = a.call(funded.genesis(), 0, LATER, Call::Collect(Claim::Reward(12)));

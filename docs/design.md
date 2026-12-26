@@ -372,7 +372,7 @@ What this changes and costs:
 
 **Public accounts in runtime 2** (part of decision 29). The private design below still needs private coins. On public accounts, the miner named by the block owns its reward and fees. The opening block is the mined height plus the network's existing wait (100 on the candidate network, 10 in the lab preset). Opening makes collection possible. It does not credit the account.
 
-The buyer pays the full price into goods escrow. A listing's seller can collect the upfront share and the backing released at handover together. Returning expired units moves their backing to a separate refund for the returning holder. These amounts open immediately. The public account and amount are visible. Each successful collection consumes one record and transfers its full value to the signing account.
+The buyer pays the full price into goods escrow. A listing's seller can collect the upfront share and the backing released at handover together. Returning expired units moves their backing to a separate refund for the returning holder. These amounts open immediately. The public account and amount are visible. Each successful collection consumes one record and credits the signing account with the amount less the ordinary fee, including any tip. The fee joins the current miner’s held reward.
 
 | Reference for `collect` | Where to find it |
 |---|---|
@@ -382,7 +382,11 @@ The buyer pays the full price into goods escrow. A listing's seller can collect 
 
 Count free IANI, outstanding backing and uncollected amounts exactly once. The mining pot backs the reward records. Goods escrow backs both the outstanding units and the seller and refund records. Moving between these categories leaves issuance unchanged.
 
-**Launch blocker.** The existing signed transaction fee needs a funded account. On a fresh network no one can afford the first collection. Section 2.1.3 says to deduct it from the amount, but that is still marked Proposed below. No special fee rule is active. Unavailable collections are rejected before fees and nonce changes. A failed public purchase never transfers its price, so there is no price to hold. The ordinary node fee for a dispatched failure still applies. See [decision 29](decisions.md) for the remaining questions.
+**Collection fees (Built, decision 38).** Section 2.1.3 lets the first miner collect with an empty account. Only the owner can collect an open record. The pool requires the current nonce and checks the record and fee before admission. Transactions compete for the same record and the same account nonce. The runtime checks again before dispatch. A refusal leaves the record, balance and nonce unchanged.
+
+**Proposed consequence for small amounts.** If the record holds less than the fee, it stays held even when the owner has spendable IANI. There is no expiry, rounding or minimum payout. An amount exactly equal to the fee pays the miner and leaves zero for the owner. Seller proceeds can grow as more sales or handovers accrue. An individual reward or refund below the fee cannot be collected on its own at that fee.
+
+A failed public purchase never transfers its price, so there is no price to hold. The ordinary node fee for a dispatched failure still applies. See [decision 29](decisions.md) for the remaining questions.
 
 **Held until collected** (**Decided**, not built). A private coin needs a proof made for its receiver. The chain cannot make one for a seller who is offline or a holder it does not know, so it records an amount, a key and the first block in which it can be collected. The owner later sends `collect`, which moves the amount into the private pool as a coin of theirs.
 
@@ -395,8 +399,8 @@ Count free IANI, outstanding backing and uncollected amounts exactly once. The m
 | Purchase that fails | The buyer's one-time key. The price, less the fee | At once |
 
 - The miner needs no private proof while mining, and none has to be remade when a block's fees change.
-- The fee for collecting comes out of the amount, so nobody needs other IANI first (**Proposed**).
-- A held amount never lapses (**Proposed**). It takes up space until it is collected.
+- The fee for collecting comes out of the amount, so nobody needs other IANI first (**Decided**, section 2.1.3, **Built** for public accounts).
+- A held amount never lapses (**Built** for public accounts). It takes up space until it is collected.
 - After every block, the private pool, the IANI locked in listings and everything held must add up to the coins issued. This shows if more left the pool than went in. It does not show fake coins still inside it.
 - The amount is visible until it is collected, and so is the time. Collecting several at once shows that they belong together, so a wallet should collect rewards and refunds one at a time (**Proposed**).
 

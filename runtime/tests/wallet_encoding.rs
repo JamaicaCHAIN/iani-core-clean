@@ -48,8 +48,7 @@ fn signed(key: &Pair, call: RuntimeCall, height: u64, nonce: u32) -> String {
         frame_system::CheckTxVersion::new(),
         frame_system::CheckGenesis::new(),
         frame_system::CheckEra::from(Era::mortal(64, height)),
-        iani_runtime::CheckCollection,
-        frame_system::CheckNonce::from(nonce),
+        iani_runtime::CheckCollection(nonce),
         frame_system::CheckWeight::new(),
         pallet_transaction_payment::ChargeTransactionPayment::from(0),
     );
@@ -59,7 +58,6 @@ fn signed(key: &Pair, call: RuntimeCall, height: u64, nonce: u32) -> String {
         VERSION.transaction_version,
         Hash::from(GENESIS),
         Hash::from(BORN),
-        (),
         (),
         (),
         (),
