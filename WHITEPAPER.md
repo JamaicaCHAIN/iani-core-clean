@@ -6,7 +6,7 @@ This white paper introduces IANI, said "I an' I", a modified Bitcoin-based block
 
 - Proof of work that ordinary computers can mine
 - Payments that are private for everyone
-- A base for a decentralized web
+- A base for a decentralized web, where anyone can create and deploy apps and smart contracts
 - Cultural heritage preservation
 - Tokens that can be redeemed for real, everyday goods
 
@@ -140,21 +140,23 @@ They stand on these principles:
 | Network | Lesson |
 |---|---|
 | Bitcoin | Permissionless work, independent rule verification, predictable issuance and public improvement proposals |
-| Monero | General-purpose CPU-oriented RandomX mining and community-operated miners |
+| Monero | General-purpose CPU-oriented RandomX mining and community-operated miners, with privacy for every payment: sender, receiver and amount |
 | Zcash | Shielded payments, viewing keys and a slow start to mining rewards |
 | Bitcoin Cash | Scaling disagreements can produce permanent forks; adaptive capacity and ASERT are researched precedents |
 | Ethereum | General-purpose execution, composable asset standards, wallet authentication, gas accounting and Layer 2 settlement |
 | Cardano | Explicit design rationale, rigorous engineering, documented governance and coordinated upgrades |
-| Polkadot | Rust SDK, FRAME runtime modules, pluggable consensus, interoperability standards |
-| XRP Ledger | Order books, AMMs and routing through intermediary liquidity assets |
-| Stellar | Anchors, payment-provider standards, cross-asset paths, claimable balances and asset-issuer controls |
+| Polkadot | Rust SDK, FRAME runtime modules, pluggable consensus |
+| Solana | Fast, low-cost transactions, one shared token program, memecoins, DeFi, NFTs, gaming and DePIN |
+| XRP Ledger | Order books, and a native coin in the middle of a trade |
+| Stellar | Payments without borders, claimable balances and asset-issuer controls |
 | TRON | Standard token interfaces, resource accounting and accessible payment UX |
 | Sui | Typed objects, programmable transaction blocks, isolated execution, sponsored fees, modern wallet UX and state economics |
 | Avalanche | Application-specific L1s and modular infrastructure |
-| Polygon | EVM-compatible payment network, integrated payment orchestration, modular chain architectures and bridge risk isolation |
+| Polygon | EVM-compatible payment network, modular chain architectures and risk isolation |
 | Midnight | Programmable privacy, private/public state separation, selective disclosure, privacy-oriented dApp development |
+| DOOM | Small, portable code that runs on almost anything |
 
-The rest of this section says what each network does, and what IANI adapts from it.
+The rest of this section says what each one does, and what IANI adapts from it. The last, DOOM, is a game and not a network.
 
 **The foundation: who may write the ledger, and how money is made**
 
@@ -232,6 +234,31 @@ IANI adapts:
 
 IANI limits its blocks by weight, so that household computers can keep up.
 
+**The spark: a token for anything**
+
+##### Solana (2020)
+
+Solana is built for fast, low-cost transactions and decentralized applications. A new block arrives several times a second, and a payment costs a fraction of a cent. It powers DeFi platforms, where people trade and lend without a bank, as well as NFT marketplaces and games. It is also home to memecoins: anyone can make a token in minutes, without writing code, and a community can form around it the same day. Every token uses one shared program, so any wallet can hold any of them. Each transaction names what it will touch, so unrelated ones run at the same time, and a rush on one app does not have to raise the price of everyone else's payments. In DePIN, short for decentralized physical infrastructure networks, people earn by running real equipment, such as wireless hotspots, mapping cameras and graphics processors.
+
+**The idea:** when making and moving a token costs almost nothing, people will make one for anything.
+
+This is where the goods token comes from. Memecoins showed that a token can be simple, fun and shared by a whole community. They also left a question open: what is it for? IANI answers it with a plate of jerk chicken. A goods token is made and passed around as easily as a memecoin, but it can be redeemed for something real, and mined coins are locked behind every unit.
+
+IANI adapts:
+
+- The memecoin, turned into a token that somebody will honour at a counter
+- Tokens anyone can make, with no code to write and nobody's approval
+- One shared set of rules for every goods token, built into the protocol
+- Payments cheap enough for a snack
+- Art, music and game items as tokens that people own and can trade
+- Open markets, where goods tokens are swapped directly between people
+- DePIN's principle that ordinary people can run the infrastructure and be paid for it. On IANI, miners earn new coins and fees, and hosts and other services earn their own fees
+- Fees that rise only where the rush is, and unrelated transactions run side by side, as research subjects
+
+**Why:** people came to memecoins because they were easy and fun. The same ease can sell a meal, fill a small shop or support an artist, and leave the buyer holding something of use.
+
+**What it leaves out:** agreement by stake, burning part of the fee, and tokens with nothing behind them. Solana reaches its speed with powerful machines in data centres. IANI's blocks take about two minutes, so that a laptop can mine and a household computer can check everything. Payment channels are its route to instant small payments.
+
 **The craft: how the network is built and checked**
 
 ##### Ethereum (2015)
@@ -247,8 +274,9 @@ IANI adapts:
 - A clear quote of the fee before anyone signs, though the whole fee goes to the miner and none is burned
 - Fees that someone else can pay for a user
 - Price limits and deadlines on trades, because whoever builds a block can choose the order of the trades in it
-- Standard wallet connections, so one wallet can use apps on several networks while each account stays separate
-- Smart contracts that developers can write with Ethereum's familiar tools, and rollups, if people need them
+- Standard wallet connections, so any wallet can use any app
+- Smart contracts that anyone can write and deploy, through IANI's own development kit, Sovereignty
+- Rollups, as a way to settle many payments at once
 - Counters and expiry dates on approvals, so an old one cannot be used again
 
 **Why:** a shared format lets a small seller appear everywhere without asking each app.
@@ -267,6 +295,7 @@ IANI adapts:
 
 - Reasons written down next to every decision
 - Money rules written twice, independently, and required to agree exactly
+- A specification that can be run, in the same language the mathematics is close to
 - Upgrades that are rehearsed before they are used
 - Money rules checked against independent models
 
@@ -284,7 +313,6 @@ IANI adapts:
 
 - The toolkit, for its networking, storage and module system
 - Separate modules for mining rewards and goods tokens, each tested by itself
-- A common format for messages between chains
 - Versioned upgrades with checks, which node operators still choose for themselves
 
 **Why:** proven parts leave more care for the parts that are new.
@@ -301,9 +329,9 @@ The XRP Ledger settles payments in seconds and has an exchange built into it. Pe
 
 IANI adapts:
 
-- The coin as a bridge between goods: a jerk chicken token swapped for an apple token through IANI, when that route is cheaper
-- Order books and shared pools working together, with the full cost shown before anyone agrees to a trade
-- Routes that are never forced through IANI
+- The coin in the middle of a trade between goods: a jerk chicken token sold for IANI and an apple token bought with it, in one step
+- Offers made by people themselves, with the full cost shown before anyone agrees to a trade
+- Direct swaps too. Nobody is forced to go through IANI
 
 **Why:** it gives the coin a job, and small goods a market.
 
@@ -318,9 +346,6 @@ Stellar was made to move money across borders. Independent businesses called anc
 IANI adapts:
 
 - Payments that ignore borders. A payment from the Caribbean to West Africa works like one across the street, with no added charge for the distance
-- Paying with one thing while the other side receives another
-- Anchors: independent local businesses that trade IANI for local money at each end, with no power over the network
-- One common way for anchors to quote a price, so the sender sees the full cost and what arrives before agreeing
 - Gifts that wait to be claimed, and return to the sponsor if they are not
 - Controls that an issuer can place only on its own asset, never on IANI, and that a wallet must show
 
@@ -366,7 +391,7 @@ Sui agrees by stake. IANI agrees by work.
 
 **What it leaves out:** consensus by stake, and its contract language.
 
-**The edges: growing, connecting and keeping private**
+**The edges: growing, containing failure and keeping private**
 
 ##### Avalanche (2020)
 
@@ -384,17 +409,15 @@ Proof of work is only as strong as the miners behind it. Splitting a young commu
 
 Polygon runs a low-cost network that works with Ethereum's apps and tools, and is widely used for payments. It also builds Agglayer, which links separate chains together. Agglayer keeps an account for each chain, so one that fails cannot take out more than was put into it.
 
-**The idea:** connect to other chains, but assume that one of them will fail.
+**The idea:** keep a separate account for every part, and assume that one of them will fail.
 
 IANI adapts:
 
-- A hard limit on any bridge, so a failure somewhere else does not become a loss here
+- Separate accounting for every contract. A contract can never pay out more than was put into it, so one that breaks cannot take from another
 - One simple payment flow for a shop, whatever happens behind it
-- Wallet access to the apps and stablecoins already there
-- A way out of every connection, because networks do close. Polygon shut down one of its own in July 2026
-- Payment providers that are each named, so people know who they are relying on
+- Keys and coins that never depend on one app staying open, because services do close. Polygon shut down one of its own networks in July 2026
 
-**Why:** a failure somewhere else should not become a loss here.
+**Why:** a failure in one place should not become a loss everywhere.
 
 IANI does not need Polygon's coin, and does not settle on another chain.
 
@@ -406,7 +429,7 @@ Midnight is a platform for private apps, and a base for a decentralized web. On 
 
 IANI adapts:
 
-- Midnight's infrastructure as a place to build private apps with IANI as the money, such as a marketplace for art, music and crafts made as NFTs, private community votes, and tickets that do not name their holder
+- The decentralized web itself, built on IANI's own network with Sovereignty: a marketplace for art, music and crafts made as NFTs, private community votes, and tickets that do not name their holder
 - Proof of a single fact, such as claiming a gift once without revealing who you are
 - Credentials that a trusted issuer signs and the person keeps, such as proof of finishing a workshop
 - Private agreements, where payment is released when agreed terms are met and the terms stay between the two sides
@@ -415,13 +438,33 @@ IANI adapts:
 - Privacy as choosing what to show
 - Fees kept apart from the coin people hold, which IANI does with sponsors instead of a second token
 
-**Why:** money is only one part of a free internet. IANI keeps its own chain small and simple, so that it stays easy to mine and check, and apps can grow beside it on a network made for them.
+**Why:** money is only one part of a free internet. People should be able to build the rest of it without asking anyone.
 
-This keeps IANI's own chain small and easy to mine, while apps grow beside it on a network made for them. Midnight has its own fees and approved block producers. IANI uses neither, and keeps working without it.
+Midnight has its own coin and approved block producers. IANI uses neither. Its apps run on its own network, where anyone can produce a block.
 
-Taken together, Bitcoin gives IANI its principle. Monero gives it its doorway and its belief in privacy for all, and Zcash the means to keep that promise. Zcash and Bitcoin Cash also give it a fair and steady start. Ethereum, Cardano and Polkadot shape how it is built. The rest shape how it should feel, reach across borders, grow and connect. What IANI adds is the goods token: a claim on an everyday thing, with real mined coins locked behind it.
+**The body: running on almost anything**
 
-These are inspirations, not partnerships. IANI shares no coin, security or miners with any of these networks, and depends on none of them.
+##### DOOM (1993)
+
+DOOM is a game, and it is here because it runs on almost everything. People have made it play on calculators, a thermostat, a robotic lawn mower and even a satellite. It can do that because it is tiny, written in portable C, and needs no graphics card. It draws a picture of 320 by 200 dots entirely in software, using whole-number math, so even a small chip without a floating-point unit can handle it. id Software released its source code in December 1997, from the Linux version and for non-commercial use, so that anyone could rebuild it for any platform. It has since moved to a free software license. The thin layer that touches the machine is what makes a port easy. Projects such as doomgeneric reduce it to six small functions, one of them optional: start, draw a frame, wait, tell the time, read a key, and set the window's title.
+
+**The idea:** software that asks for little can live anywhere, and outlive the machines and the people it started with.
+
+IANI adapts:
+
+- A low bar for hardware: an ordinary processor, no graphics card and no special machine
+- Whole-number math in every rule, so every computer gets the same answer
+- Rules kept apart from the machine, with a thin layer around them for each platform
+- Open source code that anyone can read, rebuild and carry to a new device
+- Old computers put back to work
+
+**Why:** a network belongs to everyone only if it runs on what everyone already has. An old laptop in a community center should be enough to check every block.
+
+IANI needs more memory than DOOM does. Checking RandomX takes 256 MB, so it is meant for ordinary computers and not for the smallest chips.
+
+Taken together, Bitcoin gives IANI its principle. Monero gives it its doorway and its belief in privacy for all, and Zcash the means to keep that promise. Zcash and Bitcoin Cash also give it a fair and steady start. Ethereum, Cardano and Polkadot shape how it is built. The rest shape how it should feel, reach across borders and grow. Solana gave it the spark: a token that anyone can make for anything. DOOM gave it the wish to run everywhere. What IANI adds is the goods token: a claim on an everyday thing, with real mined coins locked behind it.
+
+These are inspirations, not partnerships. IANI shares no coin, security or miners with any of these networks, connects to none of them, and depends on none of them.
 
 ## 2. Technical Architecture
 
@@ -485,6 +528,8 @@ class CTransaction {
     vector<uint256> markers;     // one for each coin spent, never repeated
     vector<SealedCoin> outputs;  // new coins, encrypted to their receivers
     uint64_t nFee;               // public, paid to the miner
+    int64_t  leaving;            // what comes out of private coins, or goes in when below zero
+    uint256  back;               // who can collect the payment if the action fails
     Action   action;             // optional goods action, from the list in 7.3
     Proof    proof;              // shows all of the above is honest
     vector<Signature> signatures;
@@ -646,9 +691,9 @@ A decentralized web is not a blockchain-only internet. Distributed ledgers provi
 | Physical connectivity | Get online and communicate | Existing ISPs, lawful community connectivity and local networks |
 | Peer networking | Discover peers, relay blocks or retrieve content | Native node networking, independent service peers and existing Internet transport |
 | Shared ledger and settlement | Record native transactions, commitments and asset state | IANI's proof of work and native coin |
-| Data sovereignty | Prove facts, consent and contract conditions without unnecessary disclosure | Verified credentials, scoped proofs, user private state; optional Midnight workflows |
+| Data sovereignty | Prove facts, consent and contract conditions without unnecessary disclosure | Verified credentials, scoped proofs, user private state |
 | Content and application distribution | Retrieve public app bundles and other intentionally publishable content | Signed manifests, mirrors, content identifiers and IPFS or ordinary HTTPS |
-| Developer and service infrastructure | Discover and use compatible clients, APIs, proofs and payment rails | Open developer kits and optional independent providers |
+| Developer and service infrastructure | Discover and use compatible clients, APIs, proofs and payment rails | Sovereignty, IANI's own development kit, and optional independent providers |
 
 A resident may use an independently hosted website, installed client or local node to interact with IANI. They do not need to own a mining computer, maintain a public content server or run a complete full node on a phone.
 
@@ -684,6 +729,54 @@ A publicly accessible distributed content network is not a confidential database
 
 Community centres, schools and businesses may choose suitable roles based on power, broadband, disk, maintenance and consent. No IANI is minted to pay a website, and home IP addresses and exact device locations are not exposed.
 
+#### 3.5.5 Sovereignty: Building on IANI
+
+Sovereignty is IANI's own development kit. With it, every user and node participant can easily create and deploy decentralized apps and smart contracts. IANI facilitates this. It does not approve, choose or own what people build.
+
+It is programmatic. Wallet providers, developers and apps already on the blockchain can all create and deploy new apps and contracts on top of it.
+
+| Who | What they can do |
+|---|---|
+| Users | Deploy a ready-made contract, such as tickets or an art collection, by filling in its settings |
+| Node participants | Deploy and use contracts through their own node, with nobody in between |
+| Developers | Write a contract, test it on their own computer, deploy it and build an app around it |
+| Wallet providers | Let people use apps and deploy contracts from inside a wallet |
+| Apps | Create and use other contracts |
+
+- Deploying is an ordinary transaction, open to everyone and paid for in IANI.
+- A contract cannot create IANI, change the network's rules, or touch coins that were not given to it.
+- A contract that fails affects only itself. The rest of the network continues.
+- Private information stays with the person it belongs to. An app receives a proof, not the data behind it.
+- Goods tokens need no contract. They are part of the protocol, so a seller needs no code.
+
+### 3.6 Education and Community Initiatives
+
+IANI encourages community initiatives to participate in running and maintaining nodes. Keeping a node running is an opportunity for computer and IT, blockchain and cybersecurity education, especially amongst youth.
+
+#### 3.6.1 The Community Node Center
+
+A community could build a node center and maintain it together. It can literally consist of a room of old laptops. Those that can still keep up with the network check every block for themselves, and some can mine. The rest are for learning, repairs and play.
+
+Kids would also love to play games on them. A room where people learn, fix things and play side by side promotes community, teamwork and socialization.
+
+#### 3.6.2 What People Can Learn
+
+| Subject | Learned by |
+|---|---|
+| Computers and IT | Repairing old laptops, installing an operating system, setting up a network, keeping machines running |
+| Blockchain | Following a block from a miner to every node, and seeing why a false one is refused |
+| Cybersecurity | Protecting keys, spotting scams, installing updates, making backups |
+| Teamwork | Sharing the upkeep, helping newcomers, running game nights |
+
+#### 3.6.3 How It Works
+
+- The community owns the machines and decides how the room is run.
+- Machines, power and internet can be paid for by gifts, sponsors or a community fund. Checking blocks earns nothing by itself. Coins mined in the room go wherever the community decides.
+- Nobody needs to buy, hold or trade IANI to join in. For young people, the point is the skills, not speculation.
+- Children's names, finances and locations are never published.
+
+Every center also makes the network stronger, because it adds independent nodes in one more place.
+
 ## 4. Economic Model
 
 ### 4.1 Token Economics
@@ -695,6 +788,7 @@ Community centres, schools and businesses may choose suitable roles based on pow
   - 0% - Public sale, team, advisors, founders or reserve
 - **Launch:** mining opens to everyone at once
 - **Price:** floating, with no peg and no promised return
+- **Getting IANI:** mine it, sell something for it, receive it as a gift, or buy it from someone who has it. Two people can agree on any price in any currency, such as US dollars or Jamaican dollars
 
 ### 4.2 Network Economics
 
@@ -816,13 +910,14 @@ Location is never checked by the protocol, because it cannot be proved.
 #### 5.2.1 Verification
 
 - The coin schedule and difficulty rules are written twice, independently, and must agree
+- The rules in 7.5 can be run, their laws are checked by a model checker, and the node has to agree with them
 - An outside audit is required before any network with real value
 - Releases can be rebuilt by anyone and compared
 - There is no administrator key, emergency pause or forced upgrade
 
 #### 5.2.2 Smart Contract Security
 
-Smart contracts, where they are used, are held to these requirements. The upgrade controls belong to a single contract, and reach nothing else on the network.
+Smart contracts are held to these requirements. The upgrade controls belong to a single contract, and reach nothing else on the network.
 
 ```cpp
 struct ContractSecurity {
@@ -932,6 +1027,12 @@ Private transactions are also larger, and need more work to check.
 
 No company, council or founder governs IANI. Each person running a node chooses which rules to run. Coins give no vote.
 
+#### 6.1.2 A Protocol, Not a Business
+
+IANI is not concerned with fitting within legal or regulatory frameworks. At its core, it is just like Bitcoin: open software and a set of rules that anyone can run. IANI is earned by nodes that mine, and by people who decide to agree on using it to transact.
+
+Such frameworks concern the businesses that choose to build on it, such as a wallet provider or an exchange. They answer for themselves, and none of them is part of IANI.
+
 ### 6.2 Community Participation
 
 Communities can form their own groups, choose their own representatives and vote on their own budgets, one member to one vote if they like. Those votes direct a group's own money and never the protocol.
@@ -1026,6 +1127,7 @@ Transactions    submit, follow until included, estimate the fee
 Blocks          by height, by hash, latest
 Sealed coins    new ones, for wallets to find their own
 Goods           listings, holdings, presented tokens
+Contracts       deploy, call, read, estimate the cost
 Cultural        register a work, look one up
 Network         current rules, connected nodes
 ```
@@ -1043,7 +1145,9 @@ enum TransactionType {
     REDEEM,           // both in one scan: the holder signs, the seller sends
     CANCEL,           // seller declines, or holder takes the token back
     COLLECT,          // turn a held amount into a private coin
-    REFUND            // reclaim locked IANI after an offer ends
+    REFUND,           // reclaim locked IANI after an offer ends
+    DEPLOY,           // put a smart contract on the network
+    CALL              // use one
 };
 ```
 
@@ -1051,13 +1155,13 @@ These are the core actions. There is no action that mints, seizes, pauses or cha
 
 ### 7.4 Smart Contract Specifications
 
-Smart contracts, where they are used, stay within these limits:
+Smart contracts are written in Rust and compiled to RISC-V machine code, which runs in PolkaVM, a small virtual machine. They are deployed and called with Sovereignty (3.5.5), and stay within these limits:
 
 ```cpp
 struct ContractSpecifications {
     uint32_t maxGasLimit  = 10000000;   // maximum gas per contract
-    uint16_t maxCodeSize  = 24576;      // bytes
-    uint16_t maxCallDepth = 1024;       // call stack depth
+    uint32_t maxCodeSize  = 1048576;    // bytes, 1 MiB
+    uint16_t maxCallDepth = 25;         // call stack depth
 
     enum ContractTypes {
         STANDARD,
@@ -1068,6 +1172,552 @@ struct ContractSpecifications {
 };
 ```
 
+### 7.5 Formal Specification
+
+This section states IANI's rules exactly. It is written in Haskell, because rules written that way read much like the mathematics they come from, and they can also be run.
+
+#### 7.5.1 From Paper to Code
+
+A rule reaches the network in five steps, and each one is checked against the one before:
+
+1. **Paper.** The rule and its reason are written down, and reviewed in public.
+2. **Specification.** The rule becomes a function, as below. The specification is part of this paper and of the source code, letter for letter.
+3. **Laws.** What must always be true is stated separately (7.5.8), argued for, and searched for exceptions by a model checker that tries every short sequence of moves.
+4. **Code.** The node, mining, networking and the tools for apps are written in Rust.
+5. **Conformance.** The Rust and the specification are given the same random transactions. They have to refuse the same ones and end with the same ledger.
+
+The two languages have different jobs. Rust is fast, and has no pauses for collecting memory. Haskell is close to the mathematics. A mistake has to be made in both, in the same way, to go unnoticed.
+
+#### 7.5.2 Notation
+
+- `Amount`, `Height` and `Units` are whole numbers of any size. `Hash`, `Key`, `Code` and similar names are strings of bytes.
+- `Set a` is a set. `Map k v` gives each `k` at most one `v`.
+- `Maybe a` is either `Just` a result or `Nothing`. In a `do` block, one `guard` that fails makes the whole result `Nothing`.
+- `l {height = 5}` is the ledger `l` with one thing changed. Nothing is ever changed in place, so a step that fails leaves no trace.
+
+The rules stand on a few things that come from outside them. Everything assumed about cryptography is in this list:
+
+```haskell
+data Outside = Outside
+  { net       :: Network                          -- its first block, and its name
+  , public    :: SecretKey -> Key                 -- cannot be reversed
+  , commit    :: Coin -> Commitment               -- hides the coin, fits no other
+  , marker    :: SecretKey -> Coin -> Marker      -- one for each coin
+  , proves    :: Proof -> Statement -> Bool       -- checks a zero-knowledge proof
+  , signed    :: Tx -> Key -> Bool                -- this key signed all of this transaction
+  , agreed    :: Order -> Bool                    -- its holder signed this order
+  , weight    :: Tx -> Integer                    -- 4 * ledger bytes + proof bytes
+  , computing :: Tx -> Amount                     -- the price of the computing used
+  , execute   :: Code -> Input -> Store -> Maybe (Store, [Effect])
+  }
+```
+
+#### 7.5.3 Private Coins
+
+A coin is an owner, a value and a serial number. The ledger holds only its commitment. This is the statement that every private payment proves:
+
+```haskell
+data Coin = Coin
+  { owner  :: Key
+  , value  :: Amount
+  , serial :: Integer   -- makes every coin different
+  } deriving (Eq, Ord, Read, Show)
+
+-- | What a transaction claims in public.
+data Statement = Statement
+  { existing :: Set Commitment   -- every coin in the ledger
+  , spends   :: [Marker]
+  , makes    :: [Commitment]
+  , leaves   :: Amount           -- what comes out of the private pool
+  , whole    :: Tx               -- so the proof fits this transaction and no other
+  }
+
+-- | What only the sender knows.
+data Secret = Secret
+  { old :: [(SecretKey, Coin)]
+  , new :: [Coin]
+  } deriving (Read, Show)
+
+-- ...
+
+-- | A proof convinces a node that the sender knows a secret for which this
+-- is true. It shows nothing else about the secret.
+holds :: Outside -> Statement -> Secret -> Bool
+holds o s w = and
+  [ all ((`Set.member` existing s) . commit o . snd) (old w)     -- the coins exist
+  , and [public o k == owner c | (k, c) <- old w]                -- they are the sender's
+  , [marker o k c | (k, c) <- old w] == spends s                 -- their markers are shown
+  , map (commit o) (new w) == makes s                            -- the new coins are the ones listed
+  , all inRange (map (value . snd) (old w) ++ map value (new w))
+  , sum (map (value . snd) (old w)) == sum (map value (new w)) + leaves s
+  ]
+  where inRange v = 0 <= v && v < 2 ^ (64 :: Int)
+```
+
+The proof is made against an earlier ledger, named by `hashAnchor` in 2.1.2. Coins are never erased, so a coin that existed then still exists.
+
+The range check matters as much as the sum. Without it, someone could make a coin worth less than nothing, and a second one worth the difference.
+
+#### 7.5.4 The Ledger
+
+```haskell
+data Ledger = Ledger
+  { height    :: Height
+  , coins     :: Set Commitment             -- every private coin ever made
+  , spent     :: Set Marker                 -- a marker for every coin ever spent
+  , pool      :: Amount                     -- IANI inside private coins
+  , held      :: Map (Key, Origin) Amount   -- IANI waiting to be collected
+  , goods     :: Map GoodsId Goods
+  , units     :: Map (GoodsId, Key) Units
+  , orders    :: Map OrderId Presented
+  , nextOrder :: OrderId
+  , used      :: Map (Key, Integer) Height  -- one-scan orders already used
+  , contracts :: Map ContractId Contract
+  , fees      :: Amount                     -- paid so far in this block
+  } deriving (Eq, Ord, Show)
+
+data Origin
+  = Mined Height          -- a block's reward and fees
+  | Sales GoodsId         -- what a listing has earned
+  | Repaid                -- a refund, or a purchase that failed
+  | Paid ContractId       -- paid out by a contract
+  deriving (Eq, Ord, Show)
+
+data Presented = Presented
+  { item :: GoodsId, holder :: Key, count :: Units, since :: Height
+  } deriving (Eq, Ord, Show)
+
+data Contract = Contract
+  { code :: Code, store :: Store, funds :: Amount
+  } deriving (Eq, Ord, Show)
+
+-- | Rewards open after 100 blocks. Everything else opens at once.
+opens :: Origin -> Height
+opens (Mined h) = h + 100
+opens _         = 0
+
+-- | All the IANI there is.
+supply :: Ledger -> Amount
+supply l = pool l + sum (held l) + sum (locked <$> goods l) + sum (funds <$> contracts l) + fees l
+```
+
+Payments inside the pool are hidden, but everything that enters or leaves it is public. So the size of the pool is always known, and nobody can take out more than went in.
+
+A listing keeps its terms and three counts. What is locked behind it follows from them:
+
+```haskell
+upfront :: Listing -> Amount
+upfront l = price l * upfrontShare l `div` 10000
+
+-- ...
+
+backing :: Listing -> Amount
+backing l = price l - upfront l
+
+outstanding :: Goods -> Units
+outstanding g = sold g - handedOver g - refunded g
+
+-- | Locked IANI always equals what the outstanding units are owed.
+locked :: Goods -> Amount
+locked g = outstanding g * backing (listing g)
+```
+
+A listing is proper when its symbol is 1 to 12 capital letters or digits and is not "IANI", its text is 1 to 96 bytes of valid UTF-8, its price and number of units are above zero, its upfront share is at most half, and it ends after this block but no more than 525,600 blocks from now.
+
+#### 7.5.5 Transactions
+
+```haskell
+data Tx = Tx
+  { network :: Hash
+  , expiry  :: Height         -- the last block it can be in
+  , markers :: [Marker]       -- coins spent
+  , outputs :: [Commitment]   -- coins made
+  , leaving :: Amount         -- IANI that leaves the private pool
+  , fee     :: Amount
+  , back    :: Key            -- where a payment goes if the action fails
+  , action  :: Action
+  , proof   :: Proof
+  , signatures :: [Signature]
+  } deriving (Eq, Ord, Show)
+
+data Action
+  = Transfer
+  | List Key Listing
+  | Buy GoodsId Key Units
+  | Send GoodsId Key Key Units
+  | Present GoodsId Key Units
+  | Fulfil Key OrderId
+  | Cancel Key OrderId
+  | Redeem Order
+  | Refund GoodsId Key Units
+  | Collect Key Origin
+  | Deploy Code
+  | Call Key ContractId Message
+  deriving (Eq, Ord, Show)
+
+-- | What a holder's phone shows as a code for one-scan redemption.
+data Order = Order
+  { orderFor  :: Hash          -- the network
+  , orderItem :: GoodsId
+  , orderFrom :: Key           -- the holder
+  , orderTo   :: Key           -- the seller
+  , orderSize :: Units
+  , orderLast :: Height        -- the last block it is good for
+  , orderNo   :: Integer       -- used once
+  , orderSignature :: Signature
+  } deriving (Eq, Ord, Show)
+```
+
+A transaction can go in a block only if nothing is wrong with it. This is the full list of what can be wrong:
+
+```haskell
+data Refusal
+  = WrongNetwork | Late | SpentTwice | NotNew | NotProved | NotSigned
+  | FeeTooLow | WrongPayment | NothingToCollect | BadOrder
+  deriving (Bounded, Enum, Eq, Ord, Show)
+
+-- | A transaction can go in a block only when this list is empty.
+refusals :: Outside -> Ledger -> Tx -> [Refusal]
+refusals o l tx = concat
+  [ [WrongNetwork     | network tx /= genesis (net o)]
+  , [Late             | height l > expiry tx]
+  , [SpentTwice       | any (`Set.member` spent l) (markers tx) || repeats (markers tx)]
+  , [NotNew           | any (`Set.member` coins l) (outputs tx) || repeats (outputs tx)]
+  , [NotProved        | not (proves o (proof tx) (claim l tx))]
+  , [NotSigned        | not (all (signed o tx) (signers (action tx)))]
+  , [FeeTooLow        | fee tx < 25 * weight o tx + computing o tx]
+  , [WrongPayment     | not (paysRight (action tx))]
+  , [NothingToCollect | Collect who from <- [action tx], not (ready who from)]
+  , [BadOrder         | Redeem order <- [action tx], not (fits order)]
+  ]
+  where
+    repeats xs = length (nub xs) /= length xs
+
+    paysRight (Buy _ _ _)        = leaving tx >= fee tx
+    paysRight (Call _ _ _)       = leaving tx >= fee tx
+    paysRight (Collect who from) = leaving tx == fee tx - amountHeld who from l
+    paysRight (Redeem _)         = leaving tx == 0
+    paysRight _                  = leaving tx == fee tx
+
+    ready who from = height l >= opens from && amountHeld who from l >= fee tx && amountHeld who from l > 0
+
+    fits order = agreed o order
+      && orderFor order == genesis (net o)
+      && height l <= orderLast order && orderLast order <= height l + 10
+      && Map.notMember (orderFrom order, orderNo order) (used l)
+      && isJust (redeem order (fee tx) l)
+
+-- | What the proof in a transaction has to show.
+claim :: Ledger -> Tx -> Statement
+claim l tx = Statement (coins l) (markers tx) (outputs tx) (leaving tx) tx {proof = "", signatures = []}
+
+-- | Whose signature an action needs.
+signers :: Action -> [Key]
+signers a = case a of
+  List seller' _     -> [seller']
+  Send _ from _ _    -> [from]
+  Present _ who _    -> [who]
+  Fulfil who _       -> [who]
+  Cancel who _       -> [who]
+  Refund _ who _     -> [who]
+  Collect who _      -> [who]
+  Call who _ _       -> [who]
+  _                  -> []
+```
+
+What happens next depends on whether its action can be completed. If someone buys the last plate a moment earlier, the buyer's payment is held for them to collect, and only the fee is gone.
+
+```haskell
+-- | Carries out a transaction that is not refused. If its action cannot be
+-- completed, only the fee is taken, and the rest is held for the payer.
+apply :: Outside -> Ledger -> Tx -> Ledger
+apply o l tx = case act o payment (fee tx) (action tx) paid of
+  Just done -> done
+  Nothing   -> hold (back tx) Repaid payment paid
+  where
+    payment = leaving tx - fee tx
+    paid = l
+      { spent = foldr Set.insert (spent l) (markers tx)
+      , coins = foldr Set.insert (coins l) (outputs tx)
+      , pool  = pool l - leaving tx
+      , fees  = fees l + fee tx
+      }
+
+act :: Outside -> Amount -> Amount -> Action -> Ledger -> Maybe Ledger
+act o payment cost a l = case a of
+  Transfer -> Just l
+
+  List who new' -> do
+    guard (proper (net o) (height l) new')
+    Just (putGoods (toInteger (Map.size (goods l))) (Goods who new' 0 0 0) l)
+
+  Buy g who n -> do
+    x <- Map.lookup g (goods l)
+    guard (n > 0 && height l <= expiresAt (listing x))
+    guard (sold x + n <= maxUnits (listing x))
+    guard (payment == n * price (listing x))
+    Just . hold (seller x) (Sales g) (n * upfront (listing x))
+         . give g who n
+         . putGoods g x {sold = sold x + n} $ l
+
+  Send g from to n -> give g to n <$> takeFrom g from n l
+
+  Present g who n -> do
+    x <- Map.lookup g (goods l)
+    guard (height l <= expiresAt (listing x))
+    l' <- takeFrom g who n l
+    Just l' { orders = Map.insert (nextOrder l) (Presented g who n (height l)) (orders l)
+            , nextOrder = nextOrder l + 1 }
+
+  Fulfil who i -> do
+    p <- Map.lookup i (orders l)
+    x <- Map.lookup (item p) (goods l)
+    guard (who == seller x)
+    Just (handOver (item p) x (count p) 0 l {orders = Map.delete i (orders l)})
+
+  Cancel who i -> do
+    p <- Map.lookup i (orders l)
+    x <- Map.lookup (item p) (goods l)
+    guard (who == seller x || who == holder p && height l >= since p + 30)
+    Just (give (item p) (holder p) (count p) l {orders = Map.delete i (orders l)})
+
+  Redeem order -> redeem order cost l
+
+  Refund g who n -> do
+    x <- Map.lookup g (goods l)
+    guard (height l > expiresAt (listing x))
+    l' <- takeFrom g who n l
+    Just . hold who Repaid (n * backing (listing x))
+         . putGoods g x {refunded = refunded x + n} $ l'
+
+  Collect who from -> Just l {held = Map.delete (who, from) (held l)}
+
+  Deploy program -> do
+    guard (Bytes.length program <= 1048576)
+    Just l {contracts = Map.insert (toInteger (Map.size (contracts l))) (Contract program "" 0) (contracts l)}
+
+  Call who c message -> call o 0 (Person who) c payment message l
+
+-- | The seller hands over the goods: the units are burned, and the IANI locked
+-- behind them is held for the seller, less any fee taken from it.
+handOver :: GoodsId -> Goods -> Units -> Amount -> Ledger -> Ledger
+handOver g x n cost =
+  hold (seller x) (Sales g) (n * backing (listing x) - cost)
+    . putGoods g x {handedOver = handedOver x + n}
+
+-- | One scan: the holder signed the order, and the fee comes out of what is locked.
+redeem :: Order -> Amount -> Ledger -> Maybe Ledger
+redeem order cost l = do
+  x <- Map.lookup (orderItem order) (goods l)
+  guard (orderTo order == seller x && height l <= expiresAt (listing x))
+  guard (cost <= orderSize order * backing (listing x))
+  l' <- takeFrom (orderItem order) (orderFrom order) (orderSize order) l
+  Just (handOver (orderItem order) x (orderSize order) cost
+    l' {used = Map.insert (orderFrom order, orderNo order) (orderLast order) (used l')})
+```
+
+The small functions `hold`, `give`, `takeFrom` and `putGoods` add to or take from one entry of the ledger. `takeFrom` gives `Nothing` when there is not enough.
+
+#### 7.5.6 Smart Contracts
+
+Contracts are written in Rust and compiled to RISC-V machine code, which runs in PolkaVM. To the ledger, a contract is a function. It is given a message and its own saved state, and returns its new state and a list of things it asks for:
+
+```haskell
+data Caller = Person Key | Program ContractId
+  deriving (Eq, Ord, Show)
+
+-- | Everything a contract is told. It can see nothing else.
+data Input = Input
+  { caller   :: Caller
+  , attached :: Amount      -- IANI sent with the call
+  , message  :: Message
+  , now      :: Height
+  , balance  :: Amount      -- its own IANI, with what was attached
+  } deriving (Eq, Ord, Show)
+
+-- | Everything a contract can ask for.
+data Effect
+  = Pay Key Amount                    -- held until the key's owner collects it
+  | Ask ContractId Amount Message     -- call another contract
+  deriving (Eq, Ord, Show)
+
+-- | Runs a contract, saves its new state, and only then does what it asked.
+-- If any part fails, all of it does.
+call :: Outside -> Integer -> Caller -> ContractId -> Amount -> Message -> Ledger -> Maybe Ledger
+call o depth who c amount msg l = do
+  guard (depth < 25)
+  k <- Map.lookup c (contracts l)
+  let total = funds k + amount
+  (store', effects) <- execute o (code k) (Input who amount msg (height l) total) (store k)
+  let saved = l {contracts = Map.insert c k {store = store', funds = total} (contracts l)}
+  foldM (perform o depth c) saved effects
+
+perform :: Outside -> Integer -> ContractId -> Ledger -> Effect -> Maybe Ledger
+perform o depth c l effect = case effect of
+  Pay who n    -> hold who (Paid c) n <$> withdraw n
+  Ask to n msg -> withdraw n >>= call o (depth + 1) (Program c) to n msg
+  where
+    withdraw n = do
+      k <- Map.lookup c (contracts l)
+      guard (0 <= n && n <= funds k)
+      Just l {contracts = Map.insert c k {funds = funds k - n} (contracts l)}
+```
+
+Four things follow from this shape:
+
+- **A contract cannot be interrupted.** Its new state is saved before anything it asked for is done, so nobody can call back into it halfway through.
+- **It touches only its own.** It sees what is in `Input` and nothing else, and it can pay out only what it holds.
+- **It is all or nothing.** If one call in a chain of calls fails, all of them are undone.
+- **It gives the same answer everywhere.** The machine it runs in has no floating point, clock, randomness, files, network or threads.
+
+`execute` stops with `Nothing` when the gas runs out.
+
+#### 7.5.7 Blocks and Difficulty
+
+```haskell
+subsidy :: Height -> Amount
+subsidy h
+  | h == 0 = 0
+  | h <= 43200 = scheduled * h `div` 43200
+  | otherwise = scheduled
+  where
+    scheduled = 250 * 100000000 `div` 2 ^ ((h - 1) `div` 2000000)
+
+-- ...
+
+-- | Before the first block there is nothing, not even one coin.
+empty :: Ledger
+empty = Ledger 0 Set.empty Set.empty 0 Map.empty Map.empty Map.empty Map.empty 0 Map.empty Map.empty 0
+
+-- | A block is valid when every transaction in it is, one after another.
+block :: Outside -> Key -> [Tx] -> Ledger -> Maybe Ledger
+block o miner txs l = do
+  guard (sum (map (weight o) txs) <= 4194304)
+  close miner <$> foldM step (open l) txs
+  where step l' tx = apply o l' tx <$ guard (null (refusals o l' tx))
+
+open :: Ledger -> Ledger
+open l = l {height = h, used = Map.filter (>= h) (used l)}
+  where h = height l + 1
+
+close :: Key -> Ledger -> Ledger
+close miner l = hold miner (Mined (height l)) (subsidy (height l) + fees l) l {fees = 0}
+```
+
+For the block after one at height `h` with time `t`, where block 1 has target `T1` and time `t1`, all times in seconds:
+
+```text
+target = T1 * 2 ^ ((t - t1 - 120 * (h - 1)) / 43200)
+work   = floor(2^256 / (target + 1))
+```
+
+The power of two is worked out in whole numbers, with the polynomial of Bitcoin Cash's `aserti3-2d`. The target never passes the easiest one the network allows. A block counts when `RandomX(key, header, nonce)` is at most its target, and the chain with the largest sum of `work` is the one to follow.
+
+#### 7.5.8 Laws
+
+These hold after every block, whatever anyone sends:
+
+```haskell
+laws :: [(String, Ledger -> Bool)]
+laws =
+  [ ("supply",  \l -> supply l == sum (map subsidy [1 .. height l]))
+  , ("debts",   \l -> pool l >= 0 && all (> 0) (held l) && all (> 0) (units l)
+                        && all ((>= 0) . funds) (contracts l))
+  , ("backing", \l -> and [unitsOf g l == outstanding x | (g, x) <- Map.toList (goods l)])
+  , ("limit",   \l -> and [sold x <= maxUnits (listing x) | x <- Map.elems (goods l)])
+  , ("half",    \l -> and [2 * upfront (listing x) <= price (listing x) | x <- Map.elems (goods l)])
+  , ("exit",    \l -> and [isJust (refundOf g who n l) | ((g, who), n) <- Map.toList (units l), ended g l])
+  ]
+  where
+    unitsOf g l = sum [n | ((g', _), n) <- Map.toList (units l), g' == g]
+                    + sum [count p | p <- Map.elems (orders l), item p == g]
+    ended g l = or [height l > expiresAt (listing x) | x <- maybeToList (Map.lookup g (goods l))]
+    refundOf g who n l = act nowhere 0 0 (Refund g who n) l
+    nowhere = error "a refund depends on nothing outside the ledger"
+```
+
+These hold for every single transaction:
+
+```haskell
+steps :: [(String, Ledger -> Tx -> Ledger -> Bool)]
+steps =
+  [ ("forever",  \a _ b  -> coins a `Set.isSubsetOf` coins b && spent a `Set.isSubsetOf` spent b)
+  , ("spending", \a tx b -> Set.size (spent b) == Set.size (spent a) + length (markers tx))
+  , ("supply",   \a _ b  -> supply a == supply b)
+  , ("terms",    \a _ b  -> and [(seller <$> y) == Just (seller x) && (listing <$> y) == Just (listing x)
+                                 | (g, x) <- Map.toList (goods a), let y = Map.lookup g (goods b)])
+  , ("consent",  \a tx b -> and [who `elem` signers (action tx) || byOrder who tx
+                                 | ((g, who), n) <- Map.toList (units a), Map.findWithDefault 0 (g, who) (units b) < n])
+  , ("timing",   \a tx b -> and [height a > expiresAt (listing x)
+                                 | (g, x) <- Map.toList (goods a), (refunded <$> Map.lookup g (goods b)) > Just (refunded x)]
+                          && and [who == seller x || height a >= since p + 30
+                                 | Cancel who i <- [action tx], Map.notMember i (orders b)
+                                 , p <- maybeToList (Map.lookup i (orders a)), x <- maybeToList (Map.lookup (item p) (goods a))])
+  ]
+  where
+    byOrder who tx = case action tx of
+      Redeem order -> orderFrom order == who
+      _            -> False
+```
+
+In words:
+
+| Law | What it promises |
+|---|---|
+| `supply` | IANI comes only from block rewards. None is made or lost anywhere else |
+| `debts` | Nobody, no contract and not even the private pool can go below zero |
+| `backing` | Every unit of a goods token that exists has its IANI locked behind it |
+| `limit`, `half` | A seller cannot sell more than was listed, or take more than half at sale |
+| `exit` | Once a listing ends, everyone who holds a unit can take the locked IANI back |
+| `forever`, `spending` | A coin or a marker is never erased, and every spend leaves its marker |
+| `terms` | A listing's seller and terms never change |
+| `consent` | Nobody's goods tokens move without their signature |
+| `timing` | No refund before a listing ends, and no way to withdraw before the seller has had 30 blocks |
+
+**Why `supply` holds.** Take any transaction. Let `F` be its fee, `L` what leaves the pool, `P = L - F` its payment, `n` the units, `u` the upfront part of the price and `b` the locked part. Each row adds up to zero:
+
+| Transaction | Pool | Held | Locked | Contracts | Fees |
+|---|---|---|---|---|---|
+| Transfer, list, send, present, cancel, deploy | `-F` | | | | `+F` |
+| Buy, where `P = n(u + b)` | `-F - P` | `+nu` | `+nb` | | `+F` |
+| Fulfil | `-F` | `+nb` | `-nb` | | `+F` |
+| Redeem in one scan | | `+nb - F` | `-nb` | | `+F` |
+| Refund | `-F` | `+nb` | `-nb` | | `+F` |
+| Collect an amount `a` | `+a - F` | `-a` | | | `+F` |
+| Call, paying out `x` | `-F - P` | `+x` | | `+P - x` | `+F` |
+| Anything that could not be completed | `-F - P` | `+P` | | | `+F` |
+
+Ending a block moves the fees to what is held for the miner and adds the block's new coins, and nothing else. The ledger starts empty. So after every block, the total is exactly the sum of the rewards so far.
+
+**What this rests on.** The table counts what is public. The coins inside the pool add up to `pool` as well, because the statement in 7.5.3 balances. That part is only as good as the proofs. If the proof system were broken, someone could make coins inside the pool unseen, but `debts` still caps what could ever come out at what went in.
+
+#### 7.5.9 Proof Systems
+
+Two proof systems are used, each where it fits:
+
+| | Coins | Apps |
+|---|---|---|
+| Proof system | Halo 2, as in Zcash's Orchard | Groth16, on the curve BLS12-381 |
+| Setup | None, so there is no secret to leak | A ceremony for every app's circuit |
+| Size of a proof | 2,720 bytes, plus 2,272 for each action | 192 bytes, whatever is proved |
+| If it fails | Coins could be made unseen, for everyone | One app's own funds are at risk |
+
+Groth16 proofs are the smallest in wide use, and quick to check. They come at a price: someone has to run a setup for each circuit, and anyone who kept its secret could prove things that are false. With at least one honest person in the ceremony, no such secret survives. On a private network, a bad setup for the coin itself could not be seen from outside, so IANI's coins do not take that risk. An app can, because a contract can never pay out more than was put into it.
+
+A contract checks a Groth16 proof `(A, B, C)` for public inputs `x1 ... xn` with one built-in function. It accepts when
+
+```text
+e(A, B) = e(alpha, beta) * e(K0 + x1*K1 + ... + xn*Kn, gamma) * e(C, delta)
+```
+
+where `alpha`, `beta`, `gamma`, `delta` and `K0 ... Kn` are the app's verifying key. The function also refuses:
+
+- A point that is not on the curve, or not in the right subgroup
+- An input that is not below the size of the field
+- A key whose `delta` is the same as its `gamma`, or is the curve's generator, which is the mark of a setup that was never finished
+
+Anyone can turn one valid Groth16 proof into another that says the same thing. So an app remembers a marker from the public inputs and never the proof itself, and the inputs name the transaction the proof is for.
+
 ## 8. Future Development
 
 ### 8.1 Features
@@ -1075,18 +1725,13 @@ struct ContractSpecifications {
 - **Layer 2 Scaling Solutions**
   - State channels for high-frequency trading and small, frequent payments
   - Cultural asset channels
-  - Rollups, if demand justifies them
-- **Cross-Chain Integration**
-  - Wallet access to other networks
-  - Bridges with strict limits on what can be lost
-  - Cross-chain cultural asset trading
-  - International CBDC integration
+  - Rollups
 - **Decentralized Web**
-  - Private apps built on Midnight's infrastructure, with IANI as the money
+  - Private apps built with Sovereignty, with IANI as the money
   - Apps and public files kept by many independent hosts
   - Sign-in with a key the person holds, in place of an account a company holds
 - **Culture and Commerce**
-  - Art, music and crafts as NFTs, with private proofs through a network such as Midnight
+  - Art, music and crafts as NFTs, with private proofs
   - Common formats for tickets and collectibles
   - Agreements that release payment when work is accepted
 
@@ -1094,7 +1739,7 @@ struct ContractSpecifications {
 
 - **Scaling solutions:** optimistic rollups, zero-knowledge proofs, adaptive block size, parallel processing
 - **Privacy enhancements:** ring signatures, confidential transactions, zero-knowledge identity, private smart contracts, hiding how goods tokens move, smaller and faster proofs
-- **Contracts:** smart contracts, if people need them
+- **Contracts:** how smart contracts work with private coins
 - **Preservation:** keeping cultural works available for the long term
 
 ## 9. Conclusion
@@ -1124,6 +1769,7 @@ The success of IANI depends on active participation from:
 - Developers and technologists to build and enhance the platform
 - Cultural institutions to preserve and digitize heritage
 - Miners and node operators to maintain network integrity
+- Schools, youth groups and community centres to run nodes and teach the skills behind them
 - Community members to engage with and govern the platform
 - Businesses to build innovative applications and services
 
@@ -1147,8 +1793,13 @@ The test of sovereignty is not whether the network can make its founders wealthy
 - Bitcoin Core Development Team. "Bitcoin Core GitHub Repository"
 - Ethereum Foundation. "Ethereum Yellow Paper: A Formal Specification of Ethereum"
 - RandomX. https://github.com/tevador/RandomX
+- id Software (1997). "DOOM Source Code." https://github.com/id-Software/DOOM/tree/master
+- doomgeneric. https://github.com/ozkl/doomgeneric
 - ASERT difficulty algorithm. https://reference.cash/protocol/forks/2020-11-15-asert
 - Zcash Protocol Specification. https://zips.z.cash/protocol/protocol.pdf
+- Groth, J. (2016). "On the Size of Pairing-Based Non-interactive Arguments." https://eprint.iacr.org/2016/260
+- Knispel, A. et al. (2024). "Formal Specification of the Cardano Blockchain Ledger, Mechanized in Agda." https://doi.org/10.4230/OASIcs.FMBC.2024.2
+- PolkaVM, a virtual machine based on RISC-V. https://github.com/paritytech/polkavm
 
 **Cultural Preservation**
 
@@ -1172,6 +1823,10 @@ The test of sovereignty is not whether the network can make its founders wealthy
         +--------------------+--------------------+
         |                    |                    |
      [Wallet]       [Seller's Counter]     [Cultural Records]
+        |                    |                    |
+        +--------------------+--------------------+
+                             |
+          [ Apps and contracts, with Sovereignty ]
 ```
 
 #### A.2 Block Structure Diagram
@@ -1195,6 +1850,7 @@ The test of sovereignty is not whether the network can make its founders wealthy
 |     Private Payments         |
 |     Goods Token Actions      |
 |     Cultural Records         |
+|     Contract Actions         |
 +------------------------------+
 ```
 

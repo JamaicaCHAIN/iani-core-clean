@@ -6,6 +6,8 @@ Each one can still change before a public network exists. After that, changing a
 
 ## Made
 
+Numbers missing from the list belonged to decisions that were withdrawn.
+
 | # | Decision | Why |
 |---|---|---|
 | 1 | Goods tokens come first. Homes, vehicles and other titled property are out of scope. | They need courts and registries. A plate of food needs a cook. |
@@ -17,7 +19,6 @@ Each one can still change before a public network exists. After that, changing a
 | 7 | Exact ties in work go to the lower block id. | Nodes that saw the two blocks in a different order still agree. The node compares the hash of the proof of work, which it knows sooner. |
 | 8 | No admin key, pause, or mint call exists. | The network has to outlive the people who started it. |
 | 9 | IANI floats. It is not pegged to the Jamaican dollar. | A peg needs a reserve and someone in charge of it. |
-| 10 | Goods tokens are built before the Midnight integration. | They are the reason people would come. |
 | 11 | `WHITEPAPER.md` is the source of truth. Older designs are in `docs/history/`. | One place to look, for people and for coding agents. |
 | 12 | A block's time only has to be later than its parent's, and at most 10 minutes ahead of the checker's clock. | Simple, and home computers drift. |
 | 13 | Difficulty is measured from block 1, not from a launch date in the genesis file. | A late launch does not make the first blocks free. |
@@ -26,9 +27,8 @@ Each one can still change before a public network exists. After that, changing a
 | 16 | THORChain is left out of the design for now. | It is a swap protocol more than a chain to learn from. |
 | 17 | The network and its coin share one name, IANI, with nothing added. It replaces JamaicaCHAIN and JMC. | It is "I an' I", from the Rastafari "I and I", and it names a technology, not an organisation or a country. INI, the first idea, is already the ticker of another proof-of-work chain, InitVerse. |
 | 18 | IANI is the only named unit, and it is never plural: 2 IANI, 0.5 IANI. | One word to learn. A second name for small amounts was tried on December 24, 2026 and dropped the same day. |
-| 19 | The wallet is called LIGNUM. It replaces JamWallet. | Lignum vitae is a very hard, strong wood. |
 | 20 | Lab 1 keeps its first block, id and protocol id from before the rename. | Test nodes stay on the same chain. The next test network takes the new identity. |
-| 21 | The whitepaper follows the November 2024 original section by section, with today's design in each, and carries the founding declaration of December 1, 2024. JAM-DEX integration and parish-based validation are gone. Technical detail moved to `docs/design.md`. | A whitepaper says what the network is and why. Test results, the wallet and links to other documents made it too detailed. |
+| 21 | The whitepaper follows the November 2024 original section by section, with today's design in each, and carries the founding declaration of December 1, 2024. Validation by location is gone. Technical detail moved to `docs/design.md`. | A whitepaper says what the network is and why. Test results and links to other documents made it too detailed. |
 | 22 | Only the founding declaration speaks for Jamaica. The rest of the whitepaper is neutral. | The declaration is a dated historical statement and stays word for word. IANI itself is technology that belongs to no country. |
 | 23 | Every IANI payment is private: sender, receiver and amount are hidden, with no public option. Public accounts are replaced by private coins before the public network. | The owner chose full privacy on December 24, 2026. Optional privacy exposes the few who use it, and changing this after launch would mean a fork. The cost is larger transactions, and a supply that rests on proofs instead of public balances. |
 | 24 | A payment's sender is hidden among every private coin, not a small group. | A larger crowd is harder to see through. Zcash works this way, and Monero is moving to it. |
@@ -38,8 +38,21 @@ Each one can still change before a public network exists. After that, changing a
 | 28 | A holder can redeem a token with one scan: they sign the order, the seller sends it, and the fee comes out of the locked IANI. Presenting first stays for large orders. | Chosen by the owner on December 24, 2026. With private money, two steps would mean a payment of up to 30 seconds on a cheap phone and then a wait for a block, about two minutes on average. The risk is that a holder moves the token before the block lands, which is small for a plate of food. |
 | 29 | Mining rewards, seller payouts, refunds and failed purchases are held on the chain under a key until their owner collects them as a private coin. | Chosen by the owner on December 24, 2026. The chain cannot make a private coin for someone who is offline or unknown, and a private coin cannot be made to wait 100 blocks. One rule covers every case. The cost is that the amount, but not the owner behind a one-time key, is visible until it is collected. |
 | 30 | Nodes find each other the way Bitcoin's do: built-in seeds, DNS seeds, asking peers, and remembering peers between runs. A node can also ask the router to open its port, but only when told to. | The owner asked for Bitcoin's methods on December 24, 2026. Bitcoin opens the port by default. This node is not audited, so the person running it decides. |
-| 31 | LIGNUM is a separate product with its own closed-source repository. IANI stays open source, and publishes the bytes a wallet must produce. | Chosen by the owner on December 25, 2026, to keep the wallet and the network apart. |
+| 32 | Solana is one of the networks IANI learns from, above all for memecoins, which the goods token came from. It is an inspiration only: IANI does not run on Solana or depend on it. | The owner said on December 24, 2026 (Eastern time) that Solana may be the most important influence, and that the idea of a jerk chicken token came from memecoins. |
+| 33 | The whitepaper encourages communities to run and maintain nodes together, as a way to teach young people IT, blockchain and cybersecurity. | Asked for by the owner on December 25, 2026. It adds independent nodes and useful skills at the same time. |
+| 34 | IANI does not integrate with central bank digital currencies. | The owner said on December 25, 2026 that this was never approved. The line came from the 2024 paper's list of future features. |
 | 35 | JamExplorer is written in Haskell. It works out every balance and goods token from the blocks with the rules in `model/`, and compares them with the node's. | Chosen by the owner on December 25, 2026, so that Haskell runs as part of IANI and not only in tests. An explorer that repeats what a node says cannot notice a node that is wrong. The chain does not depend on it. |
+| 38 | The design depends on no other network, and plans no connection to one. There are no bridges, swap services, outside liquidity or payment providers in it. | Chosen by the owner on December 25, 2026. Midnight's blocks come from approved operators, and its public code connects to Cardano, not to a chain like this one. A network that needs someone else's cannot stand on its own. The owner added on December 26, 2026 that Midnight stays an inspiration, and that IANI should use a connection if Midnight ever offers one, but its design will never depend on it. |
+| 39 | Apps and smart contracts are built on IANI itself, with its own development kit, Sovereignty. | Chosen by the owner on December 25, 2026, so that every user and node operator can create and deploy them. IANI facilitates it. |
+| 40 | IANI is not concerned with fitting legal or regulatory frameworks. That belongs to businesses built on it, such as a wallet provider or an exchange. | Said by the owner on December 25, 2026. IANI is earned by mining and by people agreeing to use it. At its core it is like Bitcoin. |
+| 41 | `docs/design.md` is a plain specification, with no labels for what is built, proposed or later. The roadmap says what runs today. | Asked for by the owner on December 25, 2026, to keep the design uniform. |
+| 42 | DOOM is one of the whitepaper's inspirations. | Added by the owner on December 25, 2026: it runs on almost everything, because it is small, portable and needs no special hardware. |
+| 43 | The whitepaper carries a formal specification in Haskell that can be run (section 7.5). `model/Spec.hs` is the same text, `model/Laws.hs` checks its laws, and `model/check.sh` fails if the paper and the code differ. The node, mining, networking and app tools stay in Rust. | Asked for by the owner on December 26, 2026: a specification should be code, as in Cardano's method of paper, proof, code and check. They chose a formal specification and a model checker on top of Rust, not a move to Haskell. |
+| 44 | A contract returns its new state and what it asks for, and never calls out in the middle of its work. What it pays out is held until collected. | Follows CosmWasm's style, which the owner named on December 26, 2026. This shape rules out re-entry, the fault behind the 2016 DAO loss, and it is easy to state and check. How to enforce it is question Q. |
+| 45 | Coins stay on Orchard's Halo 2 proofs. Apps may use Groth16, each with its own verifying key. | Chosen by the owner on December 26, 2026. Groth16 would make a private payment about 45% lighter, so about 400 would fit in a block instead of 220. But it needs a secret setup, and on a private network nobody could see coins made with a leaked one. For an app, only that app's funds are at risk. |
+| 46 | A contract's code can be up to 1 MiB. It was 24,576 bytes in the 2024 paper. | Agreed by the owner on December 26, 2026. Contracts in Rust are larger: a small stall built with CosmWasm's library came to 175,298 bytes before shrinking. |
+| 47 | Contracts are written in Rust and run on PolkaVM, through the Polkadot SDK's `pallet-revive`. | Chosen by the owner on December 26, 2026, after a trial, in place of the WebAssembly layer they first asked for. It already works with the node's SDK version, and a second version of the rules in Haskell agreed with it. The trial's WebAssembly engine was about 10 times slower at large sums. |
+| 48 | Contract calls can go 25 deep. It was 1,024 in the 2024 paper. | Agreed by the owner on December 26, 2026. It is the limit built into the chosen engine. |
 
 ## Open
 
@@ -47,15 +60,16 @@ Each one can still change before a public network exists. After that, changing a
 |---|---|---|
 | A | Finite supply (current: 994.6M IANI, under a 1B ceiling) or a small permanent reward to pay for security? | Public testnet |
 | B | Difficulty half-life. Candidate is 12 hours; compare 6, 24 and 48 under sudden loss of miners. | Public testnet |
-| C | Signature type. The lab uses ed25519. The node accepts ed25519, sr25519 and secp256k1 for now; the wallet has to pick one default. **Proposed:** Ed25519, which LIGNUM uses. The lab chain uses it too, audited JavaScript code exists for it, and hardware wallets support it. | LIGNUM |
+| C | Signature type. The lab uses ed25519. The node accepts ed25519, sr25519 and secp256k1 for now; wallets need one default. **Proposed:** Ed25519. The lab chain uses it, audited JavaScript code exists for it, and hardware wallets support it. | The counter |
 | D | Starting difficulty. The lab's is trivially easy. | Public testnet |
 | E | IANI's price floats, so a listing priced in IANI can drift from what the food costs. Short expiry limits this. Is that enough for sellers? | Seller app |
 | F | Final name for the "goods token" idea. | Seller app |
 | G | Block size, execution limit and fee weights, from measurements. | Public testnet |
-| H | How is a fee sponsor's approval limited, and what happens if it runs out? | LIGNUM |
-| I | Which verifier, credential and claim design to use with Midnight? | Midnight |
-| J | On the node, an account emptied to exactly zero IANI is forgotten, including its transaction count. If it is funded again, an old transaction signed without an expiry could be replayed. Should wallets always sign with an expiry, or should the node remember such accounts? **Proposed:** both. LIGNUM already sets an expiry and never empties an account. The node should also remember, because other software may do neither. That changes consensus, so it needs its own pull request. | LIGNUM |
+| H | How is a fee sponsor's approval limited, and what happens if it runs out? | The counter |
+| J | On the node, an account emptied to exactly zero IANI is forgotten, including its transaction count. If it is funded again, an old transaction signed without an expiry could be replayed. Should wallets always sign with an expiry, or should the node remember such accounts? **Proposed:** both. Not every wallet will set one, so the node should also remember. That changes consensus, so it needs its own pull request. | The counter |
 | K | `buy` names a listing only by its number, and `fulfil` an order by its number. A dishonest node could show one listing and sell another, and a reorganisation can renumber new ones. Should the calls carry more? **Proposed:** `buy` also carries the seller and the most the buyer will pay, and `fulfil` the holder. This changes consensus. | Public testnet |
 | M | How do goods tokens move privately? **Proposed:** start with a one-time key for each unit, and move to private assets once a reviewed design is live. | Public testnet |
-| N | How does someone pay in IANI inside an app built on Midnight? | Apps on Midnight |
 | O | Who runs the first nodes that anyone on the internet can reach, and who runs a DNS seed? **Proposed:** home computers of the first testers, then several run by independent people before a public network. The owner decided against a rented server on December 24, 2026, as not decentralized. | Public testnet |
+| Q | How does Sovereignty hold contracts to the shape in section 7.5.6 of the whitepaper? `pallet-revive` lets a contract read, write and call others while it runs, so our kit or the network has to add the rule. It also has no built-in check for Groth16 on BLS12-381, creates one atomic unit of IANI at the start, and expects 18 decimals. All of these have to be settled before it is used. | Sovereignty |
+| R | Which credential format do private claims use? Orchard proves payments, not facts about a person. Claims in an app can use Groth16 (decision 45). | Private claims |
+| S | How does someone who publishes an app replace a lost or stolen key? | Sovereignty |

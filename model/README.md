@@ -6,6 +6,9 @@ A second version of IANI's rules for balances, fees, block rewards and goods tok
 |---|---|
 | `Rules.hs` | The rules, written to be read |
 | `Main.hs` | Replays a trace and compares |
+| `Spec.hs` | The formal specification of the whole design, also printed in section 7.5 of the whitepaper |
+| `Laws.hs` | Checks the specification's laws: every short sequence of moves, then random walks |
+| `paper.py` | Checks that the Haskell in the whitepaper is the Haskell here |
 | `check.sh` | Builds both sides and runs them |
 | `../crates/rules/examples/random_trace.rs` | Makes the random transactions and records what the Rust did |
 
@@ -26,13 +29,19 @@ The Rust runs random blocks and writes down each transaction, whether it was acc
 
 A failure prints its seed. `model/check.sh <seed> 1` repeats it, with a "Barely tested" complaint at the end if that one run agrees.
 
+## The specification
+
+`Rules.hs` follows what today's test networks do. `Spec.hs` states the full design: private coins, held amounts, contracts and one-scan redemption. The Rust has none of these yet, so nothing compares `Spec.hs` with it except the listing rules and the coin schedule, which both files share.
+
+`Laws.hs` replaces the cryptography with a stand-in that reads the secret, so it checks the rules and not the proofs. Weight and computing limits are not exercised. When you change `Spec.hs`, copy the change into the whitepaper.
+
 ## When they disagree
 
 One of them has a bug, or the written rule is unclear. Decide from the written rule which is wrong. Never copy one into the other to make the check pass: two copies of one mistake agree perfectly.
 
 ## What it does not cover
 
-- Private payments. It models the public balances that today's test networks use. Decision 23 replaces those, and this has to change with them.
+- Private payments, outside `Spec.hs`. `Rules.hs` models the public balances that today's test networks use. Decision 23 replaces those, and this has to change with them.
 - Signatures, proof of work, difficulty, choosing between chains and networking.
 - The networked node directly. The node uses the same Rust rules crate, and `runtime/tests/matches_lab.rs` compares its books with the lab ledger's. The node also handles failed transactions and execution fees differently.
 - Rules marked "Unwritten" in `Rules.hs`. The design does not spell them out, so they were taken from the Rust. Agreement there shows only that both say the same thing.
