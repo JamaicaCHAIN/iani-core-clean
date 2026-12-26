@@ -22,7 +22,7 @@ The [design](design.md) describes the whole of IANI. This table says how much of
 | One-scan handover | Designed and specified |
 | Private payments, held amounts, block weight | Designed and specified. Test networks use public accounts ([Appendix B](design.md#appendix-b-test-network-rules)) |
 | Sponsored fees, gifts, swaps | Designed |
-| Sovereignty and smart contracts | Designed and specified. The engine is an open question |
+| Sovereignty and smart contracts | Designed and specified. They run on PolkaVM, which works in a trial outside the node |
 | Private claims, app manifests, cultural records | Designed |
 
 ## M1 — Lab chain
