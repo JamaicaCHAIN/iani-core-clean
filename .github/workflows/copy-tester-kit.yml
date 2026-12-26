@@ -25,5 +25,5 @@ jobs:
           SUMS
           sha256sum -c SHA256SUMS.txt
           gh release create tester-kit --prerelease --target "$GITHUB_SHA" --title "Tester kit" \
-            --notes "Runs a node on the IANI test network, with the LIGNUM wallet. For testing only: the coins are worth nothing, every payment is public, and the software is not signed or audited. Unzip it and open READ ME FIRST." \
+            --notes "Runs a node on the IANI test network, with a wallet. For testing only: the coins are worth nothing, every payment is public, and the software is not signed or audited. Unzip it and open READ ME FIRST." \
             IANI-for-Mac.zip IANI-for-Windows.zip SHA256SUMS.txt

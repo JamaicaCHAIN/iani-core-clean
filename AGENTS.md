@@ -5,8 +5,8 @@ Instructions for AI coding agents working in this repository.
 ## Read first
 
 1. [WHITEPAPER.md](WHITEPAPER.md) says what IANI is, and it is the source of truth.
-2. [docs/design.md](docs/design.md) has the technical detail: exact rules and parameters, open questions and sources. Its labels say what is Built, Decided, Proposed or Later. Work from this when you write code.
-3. [docs/roadmap.md](docs/roadmap.md) gives the order of work.
+2. [docs/design.md](docs/design.md) has the technical detail: exact rules and parameters, open questions and sources. It describes the whole design in the present tense. What exists so far is in the roadmap. Work from the design when you write code.
+3. [docs/roadmap.md](docs/roadmap.md) gives the order of work, and [what runs today](docs/roadmap.md#what-runs-today).
 4. [docs/decisions.md](docs/decisions.md) gives the reasons, and the questions still open.
 
 Don't take requirements from `docs/history/` or from old commits. Those designs were replaced.
@@ -19,13 +19,15 @@ If the code, the whitepaper and the design document disagree, say so in your pul
 - IANI is the native coin. It comes only from mining, and its price floats.
 - Payments are to be fully private: sender, receiver and amount. This is decided but not built, and today's test networks use public accounts. Don't describe IANI as private in anything a user of a test network sees.
 - Goods tokens are claims on everyday things such as jerk chicken or apples, with IANI locked behind each unit.
+- Apps and smart contracts are built on IANI itself with Sovereignty, its own development kit. How contracts execute is an open question: don't settle it on your own.
 
 ## What this project is not
 
 - Not for tokenizing homes, land, vehicles or company shares. Don't add them.
 - Not a stablecoin, and not pegged to the Jamaican dollar.
 - Not proof of stake, not a token on another chain and not a Polkadot parachain.
-- Not dependent on Midnight. Midnight is the last milestone on the roadmap.
+- Not dependent on Midnight or any other network. Don't add bridges, swap services, outside liquidity or payment providers.
+- Not a business. IANI is a protocol, like Bitcoin. Don't add legal or regulatory sections, or name companies, wallets or people as part of it.
 
 ## Layout
 
@@ -82,11 +84,11 @@ If you changed `runtime/`, `pallets/`, `explorer/` or `model/Rules.hs`, also run
 
 - One subject per pull request, on a branch, never pushed straight to `main`.
 - A design change edits `docs/design.md` and `docs/decisions.md` in the same pull request, and `WHITEPAPER.md` if it changes something the whitepaper says. Don't settle an open question on your own; propose an answer.
-- Keep the section order of `WHITEPAPER.md`, which follows the November 2024 original. It describes the design and never says what is built, tested, proposed or planned; `docs/design.md` does that. It doesn't mention LIGNUM or other documents in this repository. Never reword the founding declaration in it, and never imply that the public network's genesis block already exists. Outside that declaration, it doesn't tie IANI to Jamaica or any other country.
+- Keep the section order of `WHITEPAPER.md`, which follows the November 2024 original. It and `docs/design.md` describe the design and never say what is built, tested, proposed, planned or later; `docs/roadmap.md` does that. The whitepaper doesn't mention wallets by name or other documents in this repository. Never reword the founding declaration in it, and never imply that the public network's genesis block already exists. Outside that declaration, it doesn't tie IANI to Jamaica or any other country.
 - Never remove, reword or condense the owner's text unless the owner asked for that. Add to it instead. If an old line conflicts with a later decision, list it and ask.
 - Keep `README.md` short: what the project is, simple setup, and links. No status, feature lists or file tables.
 - State at the top of the pull request if it touches consensus, money or keys.
 - Report what you ran and what you did not.
 - Never commit keys, seed phrases, passwords or personal information.
 - Don't claim partnerships, prices, returns, legal approval or security that the project does not have.
-- Write in plain words. The network and its coin are both called IANI (said "I an' I"), never "IANI coin" or "IANI chain". IANI is the only unit and never takes an s: 2 IANI, 0.5 IANI. LIGNUM, a wallet, is a separate product with its own private repository: none of its code or plans belong here. Until 2026-12-24 they were JamaicaCHAIN, JMC and JamWallet, and some code and `docs/history/` still say so.
+- Write in plain words. The network and its coin are both called IANI (said "I an' I"), never "IANI coin" or "IANI chain". IANI is the only unit and never takes an s: 2 IANI, 0.5 IANI. No wallet product is named in this repository, and none of its code or plans belong here. Until 2026-12-24 the network was JamaicaCHAIN and the coin JMC, and some code and `docs/history/` still say so.

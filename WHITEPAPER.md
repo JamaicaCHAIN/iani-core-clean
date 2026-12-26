@@ -6,7 +6,7 @@ This white paper introduces IANI, said "I an' I", a modified Bitcoin-based block
 
 - Proof of work that ordinary computers can mine
 - Payments that are private for everyone
-- A base for a decentralized web
+- A base for a decentralized web, where anyone can create and deploy apps and smart contracts
 - Cultural heritage preservation
 - Tokens that can be redeemed for real, everyday goods
 
@@ -145,17 +145,18 @@ They stand on these principles:
 | Bitcoin Cash | Scaling disagreements can produce permanent forks; adaptive capacity and ASERT are researched precedents |
 | Ethereum | General-purpose execution, composable asset standards, wallet authentication, gas accounting and Layer 2 settlement |
 | Cardano | Explicit design rationale, rigorous engineering, documented governance and coordinated upgrades |
-| Polkadot | Rust SDK, FRAME runtime modules, pluggable consensus, interoperability standards |
+| Polkadot | Rust SDK, FRAME runtime modules, pluggable consensus |
 | Solana | Fast, low-cost transactions, one shared token program, memecoins, DeFi, NFTs, gaming and DePIN |
-| XRP Ledger | Order books, AMMs and routing through intermediary liquidity assets |
-| Stellar | Anchors, payment-provider standards, cross-asset paths, claimable balances and asset-issuer controls |
+| XRP Ledger | Order books, and a native coin in the middle of a trade |
+| Stellar | Payments without borders, claimable balances and asset-issuer controls |
 | TRON | Standard token interfaces, resource accounting and accessible payment UX |
 | Sui | Typed objects, programmable transaction blocks, isolated execution, sponsored fees, modern wallet UX and state economics |
 | Avalanche | Application-specific L1s and modular infrastructure |
-| Polygon | EVM-compatible payment network, integrated payment orchestration, modular chain architectures and bridge risk isolation |
+| Polygon | EVM-compatible payment network, modular chain architectures and risk isolation |
 | Midnight | Programmable privacy, private/public state separation, selective disclosure, privacy-oriented dApp development |
+| DOOM | Small, portable code that runs on almost anything |
 
-The rest of this section says what each network does, and what IANI adapts from it.
+The rest of this section says what each one does, and what IANI adapts from it. The last, DOOM, is a game and not a network.
 
 **The foundation: who may write the ledger, and how money is made**
 
@@ -273,8 +274,9 @@ IANI adapts:
 - A clear quote of the fee before anyone signs, though the whole fee goes to the miner and none is burned
 - Fees that someone else can pay for a user
 - Price limits and deadlines on trades, because whoever builds a block can choose the order of the trades in it
-- Standard wallet connections, so one wallet can use apps on several networks while each account stays separate
-- Smart contracts that developers can write with Ethereum's familiar tools, and rollups, if people need them
+- Standard wallet connections, so any wallet can use any app
+- Smart contracts that anyone can write and deploy, through IANI's own development kit, Sovereignty
+- Rollups, as a way to settle many payments at once
 - Counters and expiry dates on approvals, so an old one cannot be used again
 
 **Why:** a shared format lets a small seller appear everywhere without asking each app.
@@ -310,7 +312,6 @@ IANI adapts:
 
 - The toolkit, for its networking, storage and module system
 - Separate modules for mining rewards and goods tokens, each tested by itself
-- A common format for messages between chains
 - Versioned upgrades with checks, which node operators still choose for themselves
 
 **Why:** proven parts leave more care for the parts that are new.
@@ -327,9 +328,9 @@ The XRP Ledger settles payments in seconds and has an exchange built into it. Pe
 
 IANI adapts:
 
-- The coin as a bridge between goods: a jerk chicken token swapped for an apple token through IANI, when that route is cheaper
-- Order books and shared pools working together, with the full cost shown before anyone agrees to a trade
-- Routes that are never forced through IANI
+- The coin in the middle of a trade between goods: a jerk chicken token sold for IANI and an apple token bought with it, in one step
+- Offers made by people themselves, with the full cost shown before anyone agrees to a trade
+- Direct swaps too. Nobody is forced to go through IANI
 
 **Why:** it gives the coin a job, and small goods a market.
 
@@ -344,9 +345,6 @@ Stellar was made to move money across borders. Independent businesses called anc
 IANI adapts:
 
 - Payments that ignore borders. A payment from the Caribbean to West Africa works like one across the street, with no added charge for the distance
-- Paying with one thing while the other side receives another
-- Anchors: independent local businesses that trade IANI for local money at each end, with no power over the network
-- One common way for anchors to quote a price, so the sender sees the full cost and what arrives before agreeing
 - Gifts that wait to be claimed, and return to the sponsor if they are not
 - Controls that an issuer can place only on its own asset, never on IANI, and that a wallet must show
 
@@ -392,7 +390,7 @@ Sui agrees by stake. IANI agrees by work.
 
 **What it leaves out:** consensus by stake, and its contract language.
 
-**The edges: growing, connecting and keeping private**
+**The edges: growing, containing failure and keeping private**
 
 ##### Avalanche (2020)
 
@@ -410,17 +408,15 @@ Proof of work is only as strong as the miners behind it. Splitting a young commu
 
 Polygon runs a low-cost network that works with Ethereum's apps and tools, and is widely used for payments. It also builds Agglayer, which links separate chains together. Agglayer keeps an account for each chain, so one that fails cannot take out more than was put into it.
 
-**The idea:** connect to other chains, but assume that one of them will fail.
+**The idea:** keep a separate account for every part, and assume that one of them will fail.
 
 IANI adapts:
 
-- A hard limit on any bridge, so a failure somewhere else does not become a loss here
+- Separate accounting for every contract. A contract can never pay out more than was put into it, so one that breaks cannot take from another
 - One simple payment flow for a shop, whatever happens behind it
-- Wallet access to the apps and stablecoins already there
-- A way out of every connection, because networks do close. Polygon shut down one of its own in July 2026
-- Payment providers that are each named, so people know who they are relying on
+- Keys and coins that never depend on one app staying open, because services do close. Polygon shut down one of its own networks in July 2026
 
-**Why:** a failure somewhere else should not become a loss here.
+**Why:** a failure in one place should not become a loss everywhere.
 
 IANI does not need Polygon's coin, and does not settle on another chain.
 
@@ -432,7 +428,7 @@ Midnight is a platform for private apps, and a base for a decentralized web. On 
 
 IANI adapts:
 
-- Midnight's infrastructure as a place to build private apps with IANI as the money, such as a marketplace for art, music and crafts made as NFTs, private community votes, and tickets that do not name their holder
+- The decentralized web itself, built on IANI's own network with Sovereignty: a marketplace for art, music and crafts made as NFTs, private community votes, and tickets that do not name their holder
 - Proof of a single fact, such as claiming a gift once without revealing who you are
 - Credentials that a trusted issuer signs and the person keeps, such as proof of finishing a workshop
 - Private agreements, where payment is released when agreed terms are met and the terms stay between the two sides
@@ -441,13 +437,33 @@ IANI adapts:
 - Privacy as choosing what to show
 - Fees kept apart from the coin people hold, which IANI does with sponsors instead of a second token
 
-**Why:** money is only one part of a free internet. IANI keeps its own chain small and simple, so that it stays easy to mine and check, and apps can grow beside it on a network made for them.
+**Why:** money is only one part of a free internet. People should be able to build the rest of it without asking anyone.
 
-This keeps IANI's own chain small and easy to mine, while apps grow beside it on a network made for them. Midnight has its own fees and approved block producers. IANI uses neither, and keeps working without it.
+Midnight has its own coin and approved block producers. IANI uses neither. Its apps run on its own network, where anyone can produce a block.
 
-Taken together, Bitcoin gives IANI its principle. Monero gives it its doorway and its belief in privacy for all, and Zcash the means to keep that promise. Zcash and Bitcoin Cash also give it a fair and steady start. Ethereum, Cardano and Polkadot shape how it is built. The rest shape how it should feel, reach across borders, grow and connect. Solana gave it the spark: a token that anyone can make for anything. What IANI adds is the goods token: a claim on an everyday thing, with real mined coins locked behind it.
+**The body: running on almost anything**
 
-These are inspirations, not partnerships. IANI shares no coin, security or miners with any of these networks, and depends on none of them.
+##### DOOM (1993)
+
+DOOM is a game, and it is here because it runs on almost everything. People have made it play on calculators, a thermostat, a robotic lawn mower and even a satellite. It can do that because it is tiny, written in portable C, and needs no graphics card. It draws a picture of 320 by 200 dots entirely in software, using whole-number math, so even a small chip without a floating-point unit can handle it. id Software released its source code in December 1997, from the Linux version and for non-commercial use, so that anyone could rebuild it for any platform. It has since moved to a free software license. The thin layer that touches the machine is what makes a port easy. Projects such as doomgeneric reduce it to six small functions, one of them optional: start, draw a frame, wait, tell the time, read a key, and set the window's title.
+
+**The idea:** software that asks for little can live anywhere, and outlive the machines and the people it started with.
+
+IANI adapts:
+
+- A low bar for hardware: an ordinary processor, no graphics card and no special machine
+- Whole-number math in every rule, so every computer gets the same answer
+- Rules kept apart from the machine, with a thin layer around them for each platform
+- Open source code that anyone can read, rebuild and carry to a new device
+- Old computers put back to work
+
+**Why:** a network belongs to everyone only if it runs on what everyone already has. An old laptop in a community center should be enough to check every block.
+
+IANI needs more memory than DOOM does. Checking RandomX takes 256 MB, so it is meant for ordinary computers and not for the smallest chips.
+
+Taken together, Bitcoin gives IANI its principle. Monero gives it its doorway and its belief in privacy for all, and Zcash the means to keep that promise. Zcash and Bitcoin Cash also give it a fair and steady start. Ethereum, Cardano and Polkadot shape how it is built. The rest shape how it should feel, reach across borders and grow. Solana gave it the spark: a token that anyone can make for anything. DOOM gave it the wish to run everywhere. What IANI adds is the goods token: a claim on an everyday thing, with real mined coins locked behind it.
+
+These are inspirations, not partnerships. IANI shares no coin, security or miners with any of these networks, connects to none of them, and depends on none of them.
 
 ## 2. Technical Architecture
 
@@ -672,9 +688,9 @@ A decentralized web is not a blockchain-only internet. Distributed ledgers provi
 | Physical connectivity | Get online and communicate | Existing ISPs, lawful community connectivity and local networks |
 | Peer networking | Discover peers, relay blocks or retrieve content | Native node networking, independent service peers and existing Internet transport |
 | Shared ledger and settlement | Record native transactions, commitments and asset state | IANI's proof of work and native coin |
-| Data sovereignty | Prove facts, consent and contract conditions without unnecessary disclosure | Verified credentials, scoped proofs, user private state; optional Midnight workflows |
+| Data sovereignty | Prove facts, consent and contract conditions without unnecessary disclosure | Verified credentials, scoped proofs, user private state |
 | Content and application distribution | Retrieve public app bundles and other intentionally publishable content | Signed manifests, mirrors, content identifiers and IPFS or ordinary HTTPS |
-| Developer and service infrastructure | Discover and use compatible clients, APIs, proofs and payment rails | Open developer kits and optional independent providers |
+| Developer and service infrastructure | Discover and use compatible clients, APIs, proofs and payment rails | Sovereignty, IANI's own development kit, and optional independent providers |
 
 A resident may use an independently hosted website, installed client or local node to interact with IANI. They do not need to own a mining computer, maintain a public content server or run a complete full node on a phone.
 
@@ -709,6 +725,26 @@ A publicly accessible distributed content network is not a confidential database
 | Privacy-capable user device | Constructs private proofs or stores user credentials securely | User-controlled operation; no native reward for supplying private information |
 
 Community centres, schools and businesses may choose suitable roles based on power, broadband, disk, maintenance and consent. No IANI is minted to pay a website, and home IP addresses and exact device locations are not exposed.
+
+#### 3.5.5 Sovereignty: Building on IANI
+
+Sovereignty is IANI's own development kit. With it, every user and node participant can easily create and deploy decentralized apps and smart contracts. IANI facilitates this. It does not approve, choose or own what people build.
+
+It is programmatic. Wallet providers, developers and apps already on the blockchain can all create and deploy new apps and contracts on top of it.
+
+| Who | What they can do |
+|---|---|
+| Users | Deploy a ready-made contract, such as tickets or an art collection, by filling in its settings |
+| Node participants | Deploy and use contracts through their own node, with nobody in between |
+| Developers | Write a contract, test it on their own computer, deploy it and build an app around it |
+| Wallet providers | Let people use apps and deploy contracts from inside a wallet |
+| Apps | Create and use other contracts |
+
+- Deploying is an ordinary transaction, open to everyone and paid for in IANI.
+- A contract cannot create IANI, change the network's rules, or touch coins that were not given to it.
+- A contract that fails affects only itself. The rest of the network continues.
+- Private information stays with the person it belongs to. An app receives a proof, not the data behind it.
+- Goods tokens need no contract. They are part of the protocol, so a seller needs no code.
 
 ### 3.6 Education and Community Initiatives
 
@@ -749,6 +785,7 @@ Every center also makes the network stronger, because it adds independent nodes 
   - 0% - Public sale, team, advisors, founders or reserve
 - **Launch:** mining opens to everyone at once
 - **Price:** floating, with no peg and no promised return
+- **Getting IANI:** mine it, sell something for it, receive it as a gift, or buy it from someone who has it. Two people can agree on any price in any currency, such as US dollars or Jamaican dollars
 
 ### 4.2 Network Economics
 
@@ -876,7 +913,7 @@ Location is never checked by the protocol, because it cannot be proved.
 
 #### 5.2.2 Smart Contract Security
 
-Smart contracts, where they are used, are held to these requirements. The upgrade controls belong to a single contract, and reach nothing else on the network.
+Smart contracts are held to these requirements. The upgrade controls belong to a single contract, and reach nothing else on the network.
 
 ```cpp
 struct ContractSecurity {
@@ -986,6 +1023,12 @@ Private transactions are also larger, and need more work to check.
 
 No company, council or founder governs IANI. Each person running a node chooses which rules to run. Coins give no vote.
 
+#### 6.1.2 A Protocol, Not a Business
+
+IANI is not concerned with fitting within legal or regulatory frameworks. At its core, it is just like Bitcoin: open software and a set of rules that anyone can run. IANI is earned by nodes that mine, and by people who decide to agree on using it to transact.
+
+Such frameworks concern the businesses that choose to build on it, such as a wallet provider or an exchange. They answer for themselves, and none of them is part of IANI.
+
 ### 6.2 Community Participation
 
 Communities can form their own groups, choose their own representatives and vote on their own budgets, one member to one vote if they like. Those votes direct a group's own money and never the protocol.
@@ -1080,6 +1123,7 @@ Transactions    submit, follow until included, estimate the fee
 Blocks          by height, by hash, latest
 Sealed coins    new ones, for wallets to find their own
 Goods           listings, holdings, presented tokens
+Contracts       deploy, call, read, estimate the cost
 Cultural        register a work, look one up
 Network         current rules, connected nodes
 ```
@@ -1097,7 +1141,9 @@ enum TransactionType {
     REDEEM,           // both in one scan: the holder signs, the seller sends
     CANCEL,           // seller declines, or holder takes the token back
     COLLECT,          // turn a held amount into a private coin
-    REFUND            // reclaim locked IANI after an offer ends
+    REFUND,           // reclaim locked IANI after an offer ends
+    DEPLOY,           // put a smart contract on the network
+    CALL              // use one
 };
 ```
 
@@ -1105,7 +1151,7 @@ These are the core actions. There is no action that mints, seizes, pauses or cha
 
 ### 7.4 Smart Contract Specifications
 
-Smart contracts, where they are used, stay within these limits:
+Smart contracts are deployed and called with Sovereignty (3.5.5), and stay within these limits:
 
 ```cpp
 struct ContractSpecifications {
@@ -1129,17 +1175,13 @@ struct ContractSpecifications {
 - **Layer 2 Scaling Solutions**
   - State channels for high-frequency trading and small, frequent payments
   - Cultural asset channels
-  - Rollups, if demand justifies them
-- **Cross-Chain Integration**
-  - Wallet access to other networks
-  - Bridges with strict limits on what can be lost
-  - Cross-chain cultural asset trading
+  - Rollups
 - **Decentralized Web**
-  - Private apps built on Midnight's infrastructure, with IANI as the money
+  - Private apps built with Sovereignty, with IANI as the money
   - Apps and public files kept by many independent hosts
   - Sign-in with a key the person holds, in place of an account a company holds
 - **Culture and Commerce**
-  - Art, music and crafts as NFTs, with private proofs through a network such as Midnight
+  - Art, music and crafts as NFTs, with private proofs
   - Common formats for tickets and collectibles
   - Agreements that release payment when work is accepted
 
@@ -1147,7 +1189,7 @@ struct ContractSpecifications {
 
 - **Scaling solutions:** optimistic rollups, zero-knowledge proofs, adaptive block size, parallel processing
 - **Privacy enhancements:** ring signatures, confidential transactions, zero-knowledge identity, private smart contracts, hiding how goods tokens move, smaller and faster proofs
-- **Contracts:** smart contracts, if people need them
+- **Contracts:** how smart contracts work with private coins
 - **Preservation:** keeping cultural works available for the long term
 
 ## 9. Conclusion
@@ -1201,6 +1243,8 @@ The test of sovereignty is not whether the network can make its founders wealthy
 - Bitcoin Core Development Team. "Bitcoin Core GitHub Repository"
 - Ethereum Foundation. "Ethereum Yellow Paper: A Formal Specification of Ethereum"
 - RandomX. https://github.com/tevador/RandomX
+- id Software (1997). "DOOM Source Code." https://github.com/id-Software/DOOM/tree/master
+- doomgeneric. https://github.com/ozkl/doomgeneric
 - ASERT difficulty algorithm. https://reference.cash/protocol/forks/2020-11-15-asert
 - Zcash Protocol Specification. https://zips.z.cash/protocol/protocol.pdf
 
@@ -1226,6 +1270,10 @@ The test of sovereignty is not whether the network can make its founders wealthy
         +--------------------+--------------------+
         |                    |                    |
      [Wallet]       [Seller's Counter]     [Cultural Records]
+        |                    |                    |
+        +--------------------+--------------------+
+                             |
+          [ Apps and contracts, with Sovereignty ]
 ```
 
 #### A.2 Block Structure Diagram
@@ -1249,6 +1297,7 @@ The test of sovereignty is not whether the network can make its founders wealthy
 |     Private Payments         |
 |     Goods Token Actions      |
 |     Cultural Records         |
+|     Contract Actions         |
 +------------------------------+
 ```
 
