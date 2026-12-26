@@ -372,36 +372,35 @@ mod tests {
         let key_a = [0x11; 32];
         let key_b = [0x22; 32];
 
-        let handles_a: Vec<_> = std::thread::scope(|s| {
-            (0..4)
-                .map(|i| {
-                    let ctx = ctx.clone();
-                    s.spawn(move || {
-                        let mut h = mock_hasher(&ctx);
-                        let first = h.hash(&key_a, b"same").unwrap();
-                        let second = h.hash(&key_a, &[i]).unwrap();
-                        assert_ne!(first, second);
-                        first
+        let hash_on_four_threads = |key: [u8; 32]| {
+            std::thread::scope(|s| {
+                let handles: Vec<_> = (0..4)
+                    .map(|i| {
+                        let ctx = &ctx;
+                        s.spawn(move || {
+                            let mut h = mock_hasher(ctx);
+                            let first = h.hash(&key, b"same").unwrap();
+                            let second = h.hash(&key, &[i]).unwrap();
+                            assert_ne!(first, second);
+                            first
+                        })
                     })
-                })
-                .collect()
-        });
-        let hashes_a: Vec<[u8; 32]> = handles_a.into_iter().map(|j| j.join().unwrap()).collect();
+                    .collect();
+                handles
+                    .into_iter()
+                    .map(|j| j.join().unwrap())
+                    .collect::<Vec<_>>()
+            })
+        };
+
+        let hashes_a = hash_on_four_threads(key_a);
         assert!(hashes_a.windows(2).all(|w| w[0] == w[1]));
         assert_eq!(backend.stats.cache_allocs.load(Ordering::SeqCst), 1);
         assert_eq!(backend.stats.dataset_allocs.load(Ordering::SeqCst), 1);
         assert_eq!(backend.stats.fast_vms.load(Ordering::SeqCst), 4);
         assert_eq!(backend.stats.light_vms.load(Ordering::SeqCst), 0);
 
-        let handles_b: Vec<_> = std::thread::scope(|s| {
-            (0..4)
-                .map(|_| {
-                    let ctx = ctx.clone();
-                    s.spawn(move || mock_hasher(&ctx).hash(&key_b, b"same").unwrap())
-                })
-                .collect()
-        });
-        let hashes_b: Vec<[u8; 32]> = handles_b.into_iter().map(|j| j.join().unwrap()).collect();
+        let hashes_b = hash_on_four_threads(key_b);
         assert!(hashes_b.windows(2).all(|w| w[0] == w[1]));
         assert_ne!(hashes_a[0], hashes_b[0]);
         assert_eq!(backend.stats.cache_allocs.load(Ordering::SeqCst), 2);
