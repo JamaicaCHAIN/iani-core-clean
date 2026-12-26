@@ -1,0 +1,24 @@
+name: Contracts trial
+
+on:
+  pull_request:
+    paths: [trials/contracts/**, .github/workflows/contracts-trial.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      SKIP_WASM_BUILD: 1
+    defaults:
+      run:
+        working-directory: trials/contracts
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install
+      - run: sudo apt-get update && sudo apt-get install -y protobuf-compiler ghc
+      - run: cargo test --release --locked -p iani-runtime
+      - run: ./check.sh

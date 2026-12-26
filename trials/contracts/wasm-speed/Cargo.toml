@@ -1,0 +1,14 @@
+[package]
+name = "wasm-speed"
+description = "Trial only: times a WebAssembly contract engine where IANI would run one"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+publish = false
+
+[dependencies]
+# The version the node uses.
+wasmtime = { version = "=36.0.25", default-features = false, features = ["cranelift", "runtime"] }
+
+[workspace]
+members = ["guest"]

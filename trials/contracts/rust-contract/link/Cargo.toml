@@ -1,0 +1,12 @@
+[package]
+name = "link"
+description = "Trial only: turns a compiled contract into the form the engine accepts"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+publish = false
+
+[dependencies]
+polkavm-linker = "0.38.0"
+
+[workspace]
