@@ -36,7 +36,7 @@ main = do
   case reverse trace of
     end : _ | end == B.pack "done" -> pure ()
     _ -> die "The trace is incomplete."
-  let start = Replay (Network B.empty 0 0) B.empty empty 0 [] 0 Map.empty
+  let start = Replay (Network B.empty B.empty 0 0) B.empty empty 0 [] 0 Map.empty
   end <- foldM step start (zip [1 ..] (init trace))
   let seen what = Map.findWithDefault 0 what (tally end)
       expected = map ("allowed " ++) actions ++ map show [minBound .. maxBound :: Refusal]
@@ -59,7 +59,7 @@ step :: Replay -> (Int, ByteString) -> IO Replay
 step r (at, line) = case B.words line of
   [k, seed, chain, wait, window]
     | k == B.pack "network" ->
-        pure r {net = Network (unhex chain) (number wait) (number window), run = seed, books = empty}
+        pure r {net = Network (unhex chain) (B.pack "IANI") (number wait) (number window), run = seed, books = empty}
   [k] | k == B.pack "block" -> pure r {books = open (books r), fees = 0, said = []}
   k : outcome : rest | k == B.pack "tx" -> transaction (B.unpack outcome) (parseTx rest)
   [k, miner] | k == B.pack "mined" -> closeBlock (unhex miner)

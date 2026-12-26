@@ -52,3 +52,9 @@ jobs:
       - run: cargo build --release --locked -p iani-node
       # In release, so it reuses the build above.
       - run: cargo test --release --locked -p iani-runtime -p iani-node
+      # JamExplorer against random blocks from the node's own runtime.
+      - run: sudo apt-get install -y ghc libghc-warp-dev libghc-aeson-dev libghc-http-client-dev libghc-crypton-dev
+      # /usr/bin/ghc has these libraries. The runner's other GHC does not.
+      - run: explorer/check.sh && explorer/check.sh "${{ github.run_number }}000" 100
+        env:
+          GHC: /usr/bin/ghc
