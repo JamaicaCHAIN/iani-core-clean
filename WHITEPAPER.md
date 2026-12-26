@@ -1160,7 +1160,7 @@ Smart contracts are written in Rust and compiled to WebAssembly. They are deploy
 ```cpp
 struct ContractSpecifications {
     uint32_t maxGasLimit  = 10000000;   // maximum gas per contract
-    uint16_t maxCodeSize  = 24576;      // bytes
+    uint32_t maxCodeSize  = 1048576;    // bytes, 1 MiB
     uint16_t maxCallDepth = 1024;       // call stack depth
 
     enum ContractTypes {
@@ -1493,7 +1493,7 @@ act o payment cost a l = case a of
   Collect who from -> Just l {held = Map.delete (who, from) (held l)}
 
   Deploy program -> do
-    guard (Bytes.length program <= 24576)
+    guard (Bytes.length program <= 1048576)
     Just l {contracts = Map.insert (toInteger (Map.size (contracts l))) (Contract program "" 0) (contracts l)}
 
   Call who c message -> call o 0 (Person who) c payment message l

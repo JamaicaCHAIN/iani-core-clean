@@ -293,7 +293,7 @@ act o payment cost a l = case a of
   Collect who from -> Just l {held = Map.delete (who, from) (held l)}
 
   Deploy program -> do
-    guard (Bytes.length program <= 24576)
+    guard (Bytes.length program <= 1048576)
     Just l {contracts = Map.insert (toInteger (Map.size (contracts l))) (Contract program "" 0) (contracts l)}
 
   Call who c message -> call o 0 (Person who) c payment message l

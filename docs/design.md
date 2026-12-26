@@ -455,7 +455,7 @@ It is programmatic. Wallet providers, developers and apps already on the chain c
 
 - **Deploying is open to everyone.** It is an ordinary transaction, paid for in IANI like any other.
 - **Fees** are paid in IANI by weight and by the computing used. A sponsor can pay them for a user.
-- **Limits.** At most 10,000,000 gas a transaction, 24,576 bytes of code a contract, and 1,024 calls deep.
+- **Limits.** At most 10,000,000 gas a transaction, 1,048,576 bytes (1 MiB) of code a contract, and 1,024 calls deep. Code is ledger data, so each byte weighs 4 units (section 3.5). A whole block holds 1 MiB of ledger data, so the largest contract that fits is slightly smaller than the limit, and it fills a block.
 - **All or nothing.** A call completes in full, or changes nothing except the fee.
 - **No special power.** A contract cannot create IANI, change the rules, stop the network or touch coins that were not given to it.
 - **Contained failure.** The network keeps account of the IANI each contract holds. A contract can never pay out more than was put into it, so one that breaks cannot take from another.
