@@ -6,6 +6,7 @@
 
 use codec::Encode;
 use frame_support::traits::Get;
+use iani_rules::claim::Claim;
 use iani_rules::goods::{Goods, Listing, Redemption};
 use iani_runtime::{
     AccountId, Hash, Runtime, RuntimeCall, RuntimeEvent, SignedPayload, TxExtension,
@@ -47,7 +48,7 @@ fn signed(key: &Pair, call: RuntimeCall, height: u64, nonce: u32) -> String {
         frame_system::CheckTxVersion::new(),
         frame_system::CheckGenesis::new(),
         frame_system::CheckEra::from(Era::mortal(64, height)),
-        frame_system::CheckNonce::from(nonce),
+        iani_runtime::CheckCollection(nonce),
         frame_system::CheckWeight::new(),
         pallet_transaction_payment::ChargeTransactionPayment::from(0),
     );
@@ -115,6 +116,24 @@ fn transactions(key: &Pair, other: &AccountId) -> Value {
         ("present", goods(Call::present { goods: 3, units: 1 })),
         ("fulfil", goods(Call::fulfil { redemption: 300 })),
         ("cancel", goods(Call::cancel { redemption: 300 })),
+        (
+            "collectReward",
+            goods(Call::collect {
+                claim: Claim::Reward(101),
+            }),
+        ),
+        (
+            "collectSeller",
+            goods(Call::collect {
+                claim: Claim::Seller(3),
+            }),
+        ),
+        (
+            "collectRefund",
+            goods(Call::collect {
+                claim: Claim::Refund(3, 1),
+            }),
+        ),
         ("refund", goods(Call::refund { goods: 3, units: 1 })),
     ];
     // Each at its own height and counter, to cover their encodings too.
@@ -135,6 +154,9 @@ fn storage(who: &AccountId) -> Value {
         "window": raw(goods::RedemptionWindow::<Runtime>::hashed_key().to_vec()),
         "nextGoods": raw(goods::NextGoods::<Runtime>::hashed_key().to_vec()),
         "goods3": raw(goods::Goods::<Runtime>::hashed_key_for(3)),
+        "reward101": raw(pallet_iani_mining::Rewards::<Runtime>::hashed_key_for(101)),
+        "seller3": raw(goods::Payouts::<Runtime>::hashed_key_for(Claim::Seller(3))),
+        "refund3": raw(goods::Payouts::<Runtime>::hashed_key_for(Claim::Refund(3, 1))),
         "holding3": raw(goods::Holdings::<Runtime>::hashed_key_for(3, who)),
         "orders": raw([&b"Goods"[..], b"Redemptions"].map(sp_io::hashing::twox_128).concat()),
     })
@@ -159,6 +181,7 @@ fn records(who: &AccountId) -> Value {
         "goods": hex(&goods),
         "lockedPerUnit": goods.listing.escrow_per_unit().to_string(),
         "order": hex(order),
+        "held": hex((who, 123u128)),
     })
 }
 
@@ -238,8 +261,9 @@ fn events(who: &AccountId) -> Value {
             fees: 1,
         }
         .into(),
-        pallet_iani_mining::Event::Matured {
-            miner: who(),
+        Event::Collected {
+            owner: who(),
+            claim: Claim::Reward(101),
             amount: 1,
         }
         .into(),
@@ -303,8 +327,9 @@ fn events(who: &AccountId) -> Value {
     ];
     let mut all: Vec<EventRecord<RuntimeEvent, Hash>> = vec![EventRecord {
         phase: Phase::Initialization,
-        event: pallet_iani_mining::Event::Matured {
-            miner: who(),
+        event: Event::Collected {
+            owner: who(),
+            claim: Claim::Reward(101),
             amount: 9,
         }
         .into(),

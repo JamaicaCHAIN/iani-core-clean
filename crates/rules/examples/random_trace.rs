@@ -7,6 +7,7 @@
 use std::io::{self, BufWriter, Write};
 
 use iani_rules::{
+    claim::Claim,
     goods::{Listing, Refused, MAX_LIFETIME},
     ledger::{Call, Error, Params, State, Tx},
     AccountId,
@@ -108,7 +109,7 @@ fn random_tx(dice: &mut Dice, now: &State) -> Tx {
     let mut goods = now.next_goods.saturating_sub(dice.roll(6));
     let mut units = dice.roll(5);
     let mut redemption = now.next_redemption.saturating_sub(dice.roll(4));
-    let kind = dice.roll(14);
+    let kind = dice.roll(17);
     let sensible = !dice.one_in(5);
 
     if sensible && matches!(kind, 6..=9 | 13) && !now.holdings.is_empty() {
@@ -151,7 +152,18 @@ fn random_tx(dice: &mut Dice, now: &State) -> Tx {
         7..=9 => Call::Present { goods, units },
         10 | 11 => Call::Fulfil { redemption },
         12 => Call::Cancel { redemption },
-        _ => Call::Refund { goods, units },
+        13 => Call::Refund { goods, units },
+        _ => {
+            let nth = dice.roll(now.claims.len() as u64 + 1) as usize;
+            if let Some((&claim, &(who, _))) = now.claims.iter().nth(nth) {
+                if sensible {
+                    from = who;
+                }
+                Call::Collect(claim)
+            } else {
+                Call::Collect(Claim::Reward(now.height))
+            }
+        }
     };
     let mut tx = Tx {
         chain: CHAIN,
@@ -217,6 +229,14 @@ fn terms(l: &Listing) -> String {
     )
 }
 
+fn reference(claim: Claim) -> String {
+    match claim {
+        Claim::Reward(h) => format!("Reward {h}"),
+        Claim::Seller(i) => format!("Seller {i}"),
+        Claim::Refund(i, n) => format!("Repaid {i} {n}"),
+    }
+}
+
 fn describe_tx(tx: &Tx) -> String {
     let call = match &tx.call {
         Call::Transfer { to, amount } => format!("pay {} {amount}", hex(to)),
@@ -226,6 +246,7 @@ fn describe_tx(tx: &Tx) -> String {
         Call::Present { goods, units } => format!("present {goods} {units}"),
         Call::Fulfil { redemption } => format!("handover {redemption}"),
         Call::Cancel { redemption } => format!("cancel {redemption}"),
+        Call::Collect(c) => format!("collect {}", reference(*c)),
         Call::Refund { goods, units } => format!("refund {goods} {units}"),
     };
     format!(
@@ -248,6 +269,7 @@ fn reason(why: &Error) -> &'static str {
         Error::InsufficientFunds => "NotEnoughCoins",
         Error::InsufficientUnits => "NotEnoughUnits",
         Error::ZeroAmount | Error::Goods(Refused::NoUnits) => "Zero",
+        Error::Unavailable => "Unavailable",
         Error::UnknownGoods => "UnknownListing",
         Error::UnknownRedemption => "UnknownOrder",
         Error::Overflow | Error::Goods(Refused::Overflow) => "TooBig",
@@ -270,8 +292,8 @@ fn describe_books(out: &mut impl Write, s: &State) -> io::Result<()> {
             writeln!(out, "= counter {} {}", hex(who), a.nonce)?;
         }
     }
-    for (height, (who, amount)) in &s.immature {
-        writeln!(out, "= reward {height} {} {amount}", hex(who))?;
+    for (claim, (who, amount)) in &s.claims {
+        writeln!(out, "= {} {} {amount}", reference(*claim), hex(who))?;
     }
     for ((goods, who), n) in &s.holdings {
         writeln!(out, "= units {goods} {} {n}", hex(who))?;
@@ -319,6 +341,17 @@ fn main() -> io::Result<()> {
         )?;
         let mut dice = Dice::new(seed);
         let mut state = State::default();
+        // Exercise both a fresh network and balances from the legacy fixture.
+        if seed % 2 == 0 {
+            for height in 1..=P.maturity + 4 {
+                let miner = PEOPLE[(height as usize - 1) % PEOPLE.len()];
+                state.apply_block(&P, &CHAIN, miner, []).unwrap();
+                if let Some((who, n)) = state.claims.remove(&Claim::Reward(height)) {
+                    state.accounts.entry(who).or_default().free += n;
+                }
+                writeln!(out, "history {}", hex(&miner))?;
+            }
+        }
         for _ in 0..BLOCKS {
             writeln!(out, "block")?;
             let miner = dice.pick(&PEOPLE);

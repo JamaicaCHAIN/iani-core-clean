@@ -171,6 +171,9 @@ concerns b t = case t of
     HandOver o -> orderOf <$> Map.lookup o (orders b)
     Cancel o -> orderOf <$> Map.lookup o (orders b)
     Refund item _ -> Just item
+    Collect (Reward _) -> Nothing
+    Collect (Seller item) -> Just item
+    Collect (Repaid item _) -> Just item
   _ -> Nothing
 
 -- | Whose page a transaction belongs on.

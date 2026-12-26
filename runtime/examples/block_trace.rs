@@ -8,7 +8,7 @@ use std::io::{self, BufWriter, Write};
 
 use codec::Encode;
 use frame_support::{dispatch::GetDispatchInfo, storage::storage_prefix};
-use iani_rules::{goods::Listing, ledger::Params};
+use iani_rules::{claim::Claim, goods::Listing, ledger::Params};
 use iani_runtime::{
     AccountId, Executive, Goods, Hash, Header, Mining, Runtime, RuntimeCall, RuntimeGenesisConfig,
     SignedPayload, System, TransactionPayment, TxExtension, UncheckedExtrinsic,
@@ -101,7 +101,7 @@ fn sign(from: &Key, call: RuntimeCall, nonce: u32, tip: u128, height: u32) -> Un
         frame_system::CheckTxVersion::new(),
         frame_system::CheckGenesis::new(),
         frame_system::CheckEra::from(era),
-        frame_system::CheckNonce::from(nonce),
+        iani_runtime::CheckCollection(nonce),
         frame_system::CheckWeight::new(),
         pallet_transaction_payment::ChargeTransactionPayment::from(tip),
     );
@@ -133,7 +133,20 @@ fn random_call(dice: &mut Dice, people: &[Key], height: u32) -> (usize, RuntimeC
     let mut units = dice.roll(5);
     let mut redemption =
         pallet_iani_goods::NextRedemption::<Runtime>::get().saturating_sub(dice.roll(4));
-    let kind = dice.roll(20);
+    let kind = dice.roll(25);
+    if kind >= 20 {
+        let mut claims: Vec<_> = pallet_iani_mining::Rewards::<Runtime>::iter()
+            .map(|(h, pair)| (Claim::Reward(h), pair))
+            .collect();
+        claims.extend(pallet_iani_goods::Payouts::<Runtime>::iter());
+        if !claims.is_empty() {
+            let (claim, (owner, _)) = &claims[dice.roll(claims.len() as u64) as usize];
+            if dice.roll(5) != 0 {
+                from = people.iter().position(|p| p.id() == *owner).unwrap();
+            }
+            return (from, RuntimeCall::Goods(G::collect { claim: *claim }));
+        }
+    }
     let position = |who: &AccountId| people.iter().position(|p| p.id() == *who).unwrap_or(0);
     if dice.roll(5) > 0 {
         let held: Vec<_> = pallet_iani_goods::Holdings::<Runtime>::iter().collect();
@@ -234,12 +247,13 @@ fn description(dice: &mut Dice) -> Vec<u8> {
 
 /// Every record under the pallets the explorer works out.
 fn write_storage(out: &mut impl Write) -> io::Result<()> {
-    let places: [(&[u8], &[u8]); 11] = [
+    let places: [(&[u8], &[u8]); 12] = [
         (b"System", b"Account"),
         (b"System", b"LastRuntimeUpgrade"),
         (b"Balances", b"TotalIssuance"),
         (b"Mining", b"NetworkRules"),
-        (b"Mining", b"Immature"),
+        (b"Mining", b"Rewards"),
+        (b"Goods", b"Payouts"),
         (b"Goods", b"RedemptionWindow"),
         (b"Goods", b"Goods"),
         (b"Goods", b"Holdings"),
@@ -281,8 +295,13 @@ fn main() -> io::Result<()> {
         writeln!(out, "network {seed}")?;
         genesis().execute_with(|| -> io::Result<()> {
             write_storage(&mut out)?;
-            for height in 1..=BLOCKS {
-                let miner = people[dice.roll(4) as usize].id();
+            // Alternate fresh networks and the legacy replay fixture.
+            for height in 1..=BLOCKS + 7 {
+                let miner = if height <= 7 {
+                    people[height as usize % 4].id()
+                } else {
+                    people[dice.roll(4) as usize].id()
+                };
                 let digest = Digest {
                     logs: vec![DigestItem::PreRuntime(POW_ENGINE_ID, miner.encode())],
                 };
@@ -298,6 +317,22 @@ fn main() -> io::Result<()> {
                 let time = UncheckedExtrinsic::new_bare(RuntimeCall::Timestamp(
                     pallet_timestamp::Call::set { now },
                 ));
+                if height <= 7 && seed % 2 == 0 {
+                    Executive::apply_extrinsic(time).unwrap().unwrap();
+                    if let Some((owner, _)) =
+                        pallet_iani_mining::Rewards::<Runtime>::get(u64::from(height))
+                    {
+                        Goods::collect(
+                            iani_runtime::RuntimeOrigin::signed(owner),
+                            Claim::Reward(height.into()),
+                        )
+                        .unwrap();
+                    }
+                    Executive::finalize_block();
+                    writeln!(out, "history")?;
+                    write_storage(&mut out)?;
+                    continue;
+                }
                 let mut offered = vec![time];
                 for _ in 0..=dice.roll(10) {
                     if let Some(xt) = offered.pop() {

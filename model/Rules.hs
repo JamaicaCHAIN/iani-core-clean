@@ -37,7 +37,7 @@ type Amount = Integer
 data Network = Network
   { genesis :: ByteString
   , coinName :: ByteString -- ^ No token can have it.
-  , maturity :: Height -- ^ Blocks before a miner can spend a reward.
+  , maturity :: Height -- ^ Blocks before a miner can collect a reward.
   , patience :: Height -- ^ Blocks a seller has to answer a presented token.
   }
 
@@ -67,6 +67,11 @@ data Order = Order
   , presentedAt :: Height
   }
 
+-- Seller proceeds share a balance. Each refund names the last unit
+-- counted in that refund, so later refunds have different references.
+data Claim = Reward Height | Seller ListingId | Repaid ListingId Units
+  deriving (Eq, Ord, Show)
+
 data Action
   = Pay Person Amount
   | List Listing
@@ -76,6 +81,7 @@ data Action
   | HandOver OrderId
   | Cancel OrderId
   | Refund ListingId Units
+  | Collect Claim
 
 data Tx = Tx
   { network :: ByteString
@@ -90,7 +96,7 @@ data Books = Books
   { height :: Height
   , coins :: Map Person Amount
   , counters :: Map Person Integer
-  , rewards :: Map Height (Person, Amount) -- ^ By the block that frees them.
+  , claims :: Map Claim (Person, Amount)
   , goods :: Map ListingId Goods
   , held :: Map (ListingId, Person) Units
   , orders :: Map OrderId Order
@@ -191,6 +197,8 @@ minimumFee tx = 100 * (id32 + id32 + u64 + u128 + u64 + 1 + body (action tx))
     body (HandOver _) = u64
     body (Cancel _) = u64
     body (Refund _ _) = u64 + u64
+    body (Collect (Repaid _ _)) = 1 + u64 + u64
+    body (Collect _) = 1 + u64
     -- Text carries its length in front, in one byte below 64 and two above.
     text s = toInteger (B.length s) + (if B.length s < 64 then 1 else 2)
     id32 = 32
@@ -209,6 +217,7 @@ data Refusal
   | Zero
   | UnknownListing
   | UnknownOrder
+  | Unavailable
   | TooBig -- ^ The total does not fit the 128 bits an amount has.
   | BadListing
   | SoldOut
@@ -233,14 +242,18 @@ refusals net books tx =
     now = height books
 
 -- | Every reason a person cannot do something now, if they must also have
--- @spare@ left over for a fee.
+-- @spare@ left over for a fee. A collection funds itself.
 objections :: Network -> Books -> Person -> Amount -> Action -> [Refusal]
 objections net books me spare wanted =
-  [NotEnoughCoins | cost + spare > coinsOf books me]
+  [NotEnoughCoins | cost + spare > funds]
     ++ [TooBig | cost >= 2 ^ (128 :: Int)]
     ++ broken
   where
     now = height books
+
+    funds = case wanted of
+      Collect ref -> available books me ref
+      _ -> coinsOf books me
 
     cost = case wanted of
       Pay _ amount -> amount
@@ -248,6 +261,7 @@ objections net books me spare wanted =
       _ -> 0
 
     broken = case wanted of
+      Collect ref -> [Unavailable | available books me ref == 0]
       Pay _ amount -> [Zero | amount == 0]
       List l -> [BadListing | not (proper net now l)]
       Buy item n -> nonzero n ++ onListing item (\g ->
@@ -274,11 +288,28 @@ objections net books me spare wanted =
       Nothing -> [UnknownOrder]
       Just o -> check o (goods books Map.! orderOf o)
 
+available :: Books -> Person -> Claim -> Amount
+available b me ref = case Map.lookup ref (claims b) of
+  Just (owner, amount) | owner == me && ready -> amount
+  _ -> 0
+  where
+    ready = case ref of
+      Reward opens -> height b >= opens
+      _ -> True
+
 -- What is done ---------------------------------------------------------------
 
 -- | Carries out a transaction that 'refusals' allows, and takes its fee.
 perform :: Books -> Tx -> Books
-perform books tx = act (from tx) (action tx) (charge (from tx) (fee tx) books)
+perform books tx = case action tx of
+  Collect ref -> collectAfterFee me ref (fee tx) books
+  wanted -> act me wanted (charge me (fee tx) books)
+  where
+    me = from tx
+
+-- | The owner receives only the remainder. The fee goes into this block's reward.
+collectAfterFee :: Person -> Claim -> Amount -> Books -> Books
+collectAfterFee me ref fee books = charge me fee (act me (Collect ref) books)
 
 -- | Takes a fee and counts one more transaction.
 charge :: Person -> Amount -> Books -> Books
@@ -291,12 +322,14 @@ charge me amount books =
 -- | Does what 'objections' allows.
 act :: Person -> Action -> Books -> Books
 act me wanted b = case wanted of
+  Collect ref -> (move [(me, available b me ref)] b) {claims = Map.delete ref (claims b)}
   Pay to amount -> move [(me, -amount), (to, amount)] b
   List l -> b {goods = Map.insert (toInteger (Map.size (goods b))) (Goods me l 0 0 0) (goods b)}
   Buy item n ->
     let g = goods b Map.! item
         l = listing g
-     in move [(me, -(n * price l)), (seller g, n * upfront l)]
+     in move [(me, -(n * price l))]
+          . owe (Seller item) (seller g) (n * upfront l)
           . count item g {sold = sold g + n}
           . hand item me n
           $ b
@@ -309,7 +342,7 @@ act me wanted b = case wanted of
   HandOver order ->
     let o = orders b Map.! order
         g = goods b Map.! orderOf o
-     in move [(me, orderUnits o * backing (listing g))]
+     in owe (Seller (orderOf o)) me (orderUnits o * backing (listing g))
           . count (orderOf o) g {handedOver = handedOver g + orderUnits o}
           . close order
           $ b
@@ -318,7 +351,7 @@ act me wanted b = case wanted of
      in hand (orderOf o) (holder o) (orderUnits o) (close order b)
   Refund item n ->
     let g = goods b Map.! item
-     in move [(me, n * backing (listing g))]
+     in owe (Repaid item (refunded g + n)) me (n * backing (listing g))
           . count item g {refunded = refunded g + n}
           . hand item me (-n)
           $ b
@@ -327,6 +360,12 @@ act me wanted b = case wanted of
     hand item who n x = x {held = give (item, who) n (held x)}
     count item g x = x {goods = Map.insert item g (goods x)}
     close order x = x {orders = Map.delete order (orders x)}
+
+owe :: Claim -> Person -> Amount -> Books -> Books
+owe _ _ 0 b = b
+owe ref who n b = b {claims = Map.insertWith combine ref (who, n) (claims b)}
+  where
+    combine (p, a) (_, old) = (p, old + a)
 
 -- | Adds to someone's total. Totals of zero are not kept.
 give :: Ord k => k -> Integer -> Map k Integer -> Map k Integer
@@ -337,20 +376,14 @@ give who n = Map.alter (\old -> nonZero (maybe n (+ n) old)) who
 
 -- Blocks ---------------------------------------------------------------------
 
--- | Starts the next block. A reward that matures now can be spent in it.
+-- | Opening a block changes eligibility alone.
 open :: Books -> Books
-open books = case Map.lookup now (rewards books) of
-  Nothing -> next
-  Just (who, amount) ->
-    next {coins = give who amount (coins next), rewards = Map.delete now (rewards next)}
-  where
-    now = height books + 1
-    next = books {height = now}
+open b = b {height = height b + 1}
 
 -- | Ends the block: the miner is owed the new coins and every fee.
 seal :: Network -> Person -> Amount -> Books -> Books
 seal net miner fees books =
-  books {rewards = Map.insert (now + maturity net) (miner, subsidy now + fees) (rewards books)}
+  owe (Reward (now + maturity net)) miner (subsidy now + fees) books
   where
     now = height books
 
@@ -364,7 +397,7 @@ unsound b =
     , ["listing " ++ show item ++ " is oversold" | (item, g) <- Map.toList (goods b), sold g > maxUnits (listing g)]
     ]
   where
-    total = sum (coins b) + sum (map snd (Map.elems (rewards b))) + sum (map locked (Map.elems (goods b)))
+    total = sum (coins b) + sum (map snd (Map.elems (claims b))) + sum (map locked (Map.elems (goods b)))
     unitsIn item = Map.findWithDefault 0 item existing
     existing =
       Map.fromListWith (+) $

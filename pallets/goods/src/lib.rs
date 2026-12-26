@@ -3,10 +3,16 @@
 
 #![cfg_attr(not(feature = "std"), no_std)]
 
+pub use iani_rules::claim::Claim;
 pub use pallet::*;
+
+pub trait Rewards<Account> {
+    fn collect(who: &Account, opens: u64) -> Result<u128, sp_runtime::DispatchError>;
+}
 
 #[frame_support::pallet]
 pub mod pallet {
+    use super::{Claim, Rewards};
     use frame_support::{
         pallet_prelude::*,
         traits::{fungible::Mutate, tokens::Preservation},
@@ -27,6 +33,7 @@ pub mod pallet {
 
     #[pallet::config]
     pub trait Config: frame_system::Config<RuntimeEvent: From<Event<Self>>> {
+        type Mining: Rewards<Self::AccountId>;
         type Currency: Mutate<Self::AccountId, Balance = u128>;
     }
 
@@ -41,6 +48,10 @@ pub mod pallet {
     #[pallet::storage]
     pub type Redemptions<T: Config> =
         StorageMap<_, Twox64Concat, RedemptionId, goods::Redemption<T::AccountId>, OptionQuery>;
+
+    #[pallet::storage]
+    pub type Payouts<T: Config> =
+        StorageMap<_, Twox64Concat, Claim, (T::AccountId, u128), OptionQuery>;
 
     #[pallet::storage]
     pub type NextGoods<T> = StorageValue<_, GoodsId, ValueQuery>;
@@ -100,7 +111,7 @@ pub mod pallet {
             holder: T::AccountId,
             units: u64,
         },
-        /// Handed over: the units are gone and the seller has been paid.
+        /// Handed over: the units are gone and the seller can collect.
         Fulfilled {
             redemption: RedemptionId,
             paid: u128,
@@ -113,6 +124,12 @@ pub mod pallet {
             holder: T::AccountId,
             units: u64,
             repaid: u128,
+        },
+        /// The amount credited after the collection fee.
+        Collected {
+            owner: T::AccountId,
+            claim: Claim,
+            amount: u128,
         },
     }
 
@@ -179,8 +196,8 @@ pub mod pallet {
             let buyer = ensure_signed(origin)?;
             let mut g = Goods::<T>::get(goods).ok_or(Error::<T>::UnknownGoods)?;
             let sale = g.sell(Self::height(), units).map_err(Error::<T>::from)?;
-            Self::pay(&buyer, &Self::escrow(), sale.cost - sale.upfront)?;
-            Self::pay(&buyer, &g.issuer, sale.upfront)?;
+            Self::pay(&buyer, &Self::escrow(), sale.cost)?;
+            Self::hold(Claim::Seller(goods), &g.issuer, sale.upfront)?;
             Goods::<T>::insert(goods, g);
             Self::add_units(goods, &buyer, units);
             Self::deposit_event(Event::Bought {
@@ -252,7 +269,7 @@ pub mod pallet {
             let mut g = Goods::<T>::get(r.goods).ok_or(Error::<T>::UnknownGoods)?;
             let paid = g.fulfil(&seller, r.units).map_err(Error::<T>::from)?;
             Goods::<T>::insert(r.goods, g);
-            Self::pay(&Self::escrow(), &seller, paid)?;
+            Self::hold(Claim::Seller(r.goods), &seller, paid)?;
             Self::deposit_event(Event::Fulfilled { redemption, paid });
             Ok(())
         }
@@ -280,8 +297,8 @@ pub mod pallet {
             let mut g = Goods::<T>::get(goods).ok_or(Error::<T>::UnknownGoods)?;
             Self::take_units(goods, &holder, units)?;
             let repaid = g.refund(Self::height(), units).map_err(Error::<T>::from)?;
+            Self::hold(Claim::Refund(goods, g.refunded), &holder, repaid)?;
             Goods::<T>::insert(goods, g);
-            Self::pay(&Self::escrow(), &holder, repaid)?;
             Self::deposit_event(Event::Refunded {
                 goods,
                 holder,
@@ -290,9 +307,42 @@ pub mod pallet {
             });
             Ok(())
         }
+
+        #[pallet::call_index(7)]
+        #[pallet::weight(weight::<T>())]
+        pub fn collect(origin: OriginFor<T>, claim: Claim) -> DispatchResult {
+            let owner = ensure_signed(origin)?;
+            let amount = Self::release(&owner, claim)?;
+            Self::deposit_event(Event::Collected {
+                owner,
+                claim,
+                amount,
+            });
+            Ok(())
+        }
     }
 
     impl<T: Config> Pallet<T> {
+        fn hold(claim: Claim, who: &T::AccountId, amount: u128) -> DispatchResult {
+            if amount > 0 {
+                let old = Payouts::<T>::get(claim).map_or(0, |(_, n)| n);
+                let total = iani_rules::claim::accrue(old, amount).ok_or(Error::<T>::Overflow)?;
+                Payouts::<T>::insert(claim, (who, total));
+            }
+            Ok(())
+        }
+
+        pub fn release(who: &T::AccountId, claim: Claim) -> Result<u128, DispatchError> {
+            if let Claim::Reward(opens) = claim {
+                return T::Mining::collect(who, opens);
+            }
+            let (owner, amount) = Payouts::<T>::get(claim).ok_or(DispatchError::Unavailable)?;
+            ensure!(&owner == who, Error::<T>::NotYours);
+            Self::pay(&Self::escrow(), who, amount)?;
+            Payouts::<T>::remove(claim);
+            Ok(amount)
+        }
+
         pub fn escrow() -> T::AccountId {
             ESCROW.into_account_truncating()
         }

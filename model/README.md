@@ -26,6 +26,8 @@ The Rust runs random blocks and writes down each transaction, whether it was acc
 
 A failure prints its seed. `model/check.sh <seed> 1` repeats it, with a "Barely tested" complaint at the end if that one run agrees.
 
+Odd seeds start at empty genesis. Even seeds also exercise the historical fixture that paid matured rewards as version 1 did. The random blocks use explicit collection, with the fee taken from the held amount. Both sides check every outstanding reward, seller balance and individual refund in addition to the spendable balances.
+
 ## When they disagree
 
 One of them has a bug, or the written rule is unclear. Decide from the written rule which is wrong. Never copy one into the other to make the check pass: two copies of one mistake agree perfectly.

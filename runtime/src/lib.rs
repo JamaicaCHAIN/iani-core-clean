@@ -9,6 +9,8 @@
 #![cfg_attr(not(feature = "std"), no_std)]
 
 extern crate alloc;
+mod collection;
+pub use collection::CheckCollection;
 
 #[cfg(feature = "std")]
 include!(concat!(env!("OUT_DIR"), "/wasm_binary.rs"));
@@ -26,8 +28,7 @@ use frame_support::{
     },
 };
 use frame_system::limits::{BlockLength, BlockWeights};
-use pallet_iani_mining::FeesToMiner;
-use pallet_transaction_payment::{ConstFeeMultiplier, FungibleAdapter, Multiplier};
+use pallet_transaction_payment::{ConstFeeMultiplier, Multiplier};
 use sp_api::impl_runtime_apis;
 use sp_core::{crypto::KeyTypeId, OpaqueMetadata, U256};
 use sp_genesis_builder::PresetId;
@@ -60,7 +61,7 @@ pub type TxExtension = (
     frame_system::CheckTxVersion<Runtime>,
     frame_system::CheckGenesis<Runtime>,
     frame_system::CheckEra<Runtime>,
-    frame_system::CheckNonce<Runtime>,
+    CheckCollection,
     frame_system::CheckWeight<Runtime>,
     pallet_transaction_payment::ChargeTransactionPayment<Runtime>,
 );
@@ -80,10 +81,10 @@ pub const VERSION: RuntimeVersion = RuntimeVersion {
     spec_name: alloc::borrow::Cow::Borrowed("iani"),
     impl_name: alloc::borrow::Cow::Borrowed("iani"),
     authoring_version: 1,
-    spec_version: 1,
+    spec_version: 2,
     impl_version: 1,
     apis: RUNTIME_API_VERSIONS,
-    transaction_version: 1,
+    transaction_version: 2,
     system_version: 1,
 };
 
@@ -214,7 +215,7 @@ impl WeightToFee for ComputeFee {
 
 impl pallet_transaction_payment::Config for Runtime {
     type RuntimeEvent = RuntimeEvent;
-    type OnChargeTransaction = FungibleAdapter<Balances, FeesToMiner<Runtime>>;
+    type OnChargeTransaction = collection::Payment;
     type OperationalFeeMultiplier = ConstU8<1>;
     type WeightToFee = ComputeFee;
     /// Same price per byte as the lab chain.
@@ -227,7 +228,14 @@ impl pallet_iani_mining::Config for Runtime {
     type Currency = Balances;
 }
 
+impl pallet_iani_goods::Rewards<AccountId> for Runtime {
+    fn collect(who: &AccountId, opens: u64) -> Result<u128, sp_runtime::DispatchError> {
+        Mining::collect(who, opens)
+    }
+}
+
 impl pallet_iani_goods::Config for Runtime {
+    type Mining = Runtime;
     type Currency = Balances;
 }
 

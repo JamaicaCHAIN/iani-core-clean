@@ -80,6 +80,7 @@ Depends on: node, wallet
 - `L:spike:sec` Run Zcash's Orchard library alone: licence, proof time on a cheap phone, checking time on an old desktop.
 - `L:feature:chain` A pool of private coins in place of public accounts, with mining rewards paid into it.
 - `M:feature:money` Hold rewards, seller payouts, refunds and failed purchases until their owner collects them.
+  - Public accounts can hold rewards, seller proceeds and refunds. The held amount pays the collection fee. Private outputs and failed private purchases remain open.
 - `M:feature:chain` Count blocks and fees by weight, with a separate limit on proof checking time.
 - `L:feature:sec` Wallet keys, scanning, proofs and viewing keys.
 - `M:feature:money` Buying goods from the private pool without showing the buyer.

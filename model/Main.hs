@@ -59,6 +59,13 @@ step r (at, line) = case B.words line of
   [k, seed, chain, wait, window]
     | k == B.pack "network" ->
         pure r {net = Network (unhex chain) (B.pack "IANI") (number wait) (number window), run = seed, books = empty}
+  [k, miner] | k == B.pack "history" ->
+    let b = open (books r)
+        ref = Reward (height b)
+        funded = case Map.lookup ref (claims b) of
+          Nothing -> b
+          Just (who, _) -> act who (Collect ref) b
+     in pure r {books = seal (net r) (unhex miner) 0 funded}
   [k] | k == B.pack "block" -> pure r {books = open (books r), fees = 0, said = []}
   k : outcome : rest | k == B.pack "tx" -> transaction (B.unpack outcome) (parseTx rest)
   [k, miner] | k == B.pack "mined" -> closeBlock (unhex miner)
@@ -92,7 +99,7 @@ step r (at, line) = case B.words line of
       pure r {books = now, blocks = blocks r + 1}
 
 actions :: [String]
-actions = ["pay", "list", "buy", "send", "present", "handover", "cancel", "refund"]
+actions = ["pay", "list", "buy", "send", "present", "handover", "cancel", "refund", "collect"]
 
 name :: Action -> String
 name a = case a of
@@ -104,6 +111,7 @@ name a = case a of
   HandOver _ -> "handover"
   Cancel _ -> "cancel"
   Refund _ _ -> "refund"
+  Collect _ -> "collect"
 
 -- | The books as text, one fact to a line, in the form the trace uses.
 describe :: Books -> [ByteString]
@@ -112,7 +120,7 @@ describe b =
     [[B.pack "issued", int (sum (map subsidy [1 .. height b]))]]
       ++ [[B.pack "coins", hex who, int n] | (who, n) <- Map.toList (coins b)]
       ++ [[B.pack "counter", hex who, int n] | (who, n) <- Map.toList (counters b)]
-      ++ [[B.pack "reward", int h, hex who, int n] | (h, (who, n)) <- Map.toList (rewards b)]
+      ++ [[B.pack (show ref), hex who, int n] | (ref, (who, n)) <- Map.toList (claims b)]
       ++ [[B.pack "units", int item, hex who, int n] | ((item, who), n) <- Map.toList (held b)]
       ++ [[B.pack "order", int i, int (orderOf o), hex (holder o), int (orderUnits o), int (presentedAt o)] | (i, o) <- Map.toList (orders b)]
       ++ [B.pack "goods" : int i : hex (seller g) : terms (listing g) ++ map int [sold g, handedOver g, refunded g, locked g] | (i, g) <- Map.toList (goods b)]
@@ -132,6 +140,9 @@ parseTx (chain : who : count : paid : until' : kind : rest) =
       ("present", [item, n]) -> Present (number item) (number n)
       ("handover", [order]) -> HandOver (number order)
       ("cancel", [order]) -> Cancel (number order)
+      ("collect", [kind, i]) | kind == B.pack "Reward" -> Collect (Reward (number i))
+      ("collect", [kind, i]) | kind == B.pack "Seller" -> Collect (Seller (number i))
+      ("collect", [kind, i, n]) | kind == B.pack "Repaid" -> Collect (Repaid (number i) (number n))
       ("refund", [item, n]) -> Refund (number item) (number n)
       _ -> error ("Unreadable action: " ++ B.unpack (B.unwords (kind : rest)))
 parseTx fields = error ("Unreadable transaction: " ++ B.unpack (B.unwords fields))

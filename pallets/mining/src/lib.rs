@@ -31,7 +31,7 @@ pub mod pallet {
     use sp_core::U256;
     use sp_runtime::traits::{AccountIdConversion, SaturatedConversion, UniqueSaturatedInto};
 
-    /// Holds rewards until they mature.
+    /// Holds rewards until collected.
     pub const POT: PalletId = PalletId(*b"mine/pot");
 
     #[pallet::pallet]
@@ -89,10 +89,10 @@ pub mod pallet {
     #[pallet::storage]
     pub type Fees<T> = StorageValue<_, u128, ValueQuery>;
 
-    /// Rewards waiting to mature, by the block that releases them.
+    /// Uncollected rewards by opening height.
     #[pallet::storage]
-    pub type Immature<T: Config> =
-        StorageMap<_, Twox64Concat, BlockNumberFor<T>, (T::AccountId, u128), OptionQuery>;
+    pub type Rewards<T: Config> =
+        StorageMap<_, Twox64Concat, u64, (T::AccountId, u128), OptionQuery>;
 
     #[pallet::genesis_config]
     #[derive(frame_support::DefaultNoBound)]
@@ -119,20 +119,11 @@ pub mod pallet {
             subsidy: u128,
             fees: u128,
         },
-        Matured {
-            miner: T::AccountId,
-            amount: u128,
-        },
     }
 
     #[pallet::hooks]
     impl<T: Config> Hooks<BlockNumberFor<T>> for Pallet<T> {
-        fn on_initialize(now: BlockNumberFor<T>) -> Weight {
-            if let Some((miner, amount)) = Immature::<T>::take(now) {
-                T::Currency::transfer(&Self::pot(), &miner, amount, Preservation::Expendable)
-                    .expect("the pot holds every unpaid reward");
-                Self::deposit_event(Event::Matured { miner, amount });
-            }
+        fn on_initialize(_: BlockNumberFor<T>) -> Weight {
             // This hook, plus the work `on_finalize` will do.
             T::DbWeight::get().reads_writes(8, 8)
         }
@@ -146,8 +137,10 @@ pub mod pallet {
             let subsidy = emission::subsidy(height);
             let fees = Fees::<T>::take();
             T::Currency::mint_into(&Self::pot(), subsidy).expect("supply is far below the limit");
-            let release = now + NetworkRules::<T>::get().maturity.into();
-            Immature::<T>::insert(release, (&miner, subsidy + fees));
+            let release = height + u64::from(NetworkRules::<T>::get().maturity);
+            if subsidy + fees > 0 {
+                Rewards::<T>::insert(release, (&miner, subsidy + fees));
+            }
             Self::deposit_event(Event::Mined {
                 miner,
                 subsidy,
@@ -157,6 +150,21 @@ pub mod pallet {
     }
 
     impl<T: Config> Pallet<T> {
+        pub fn collect(who: &T::AccountId, opens: u64) -> Result<u128, DispatchError> {
+            let now = frame_system::Pallet::<T>::block_number().unique_saturated_into();
+            ensure!(
+                iani_rules::claim::Claim::Reward(opens).open(now),
+                DispatchError::Unavailable
+            );
+            let (owner, amount) = Rewards::<T>::get(opens).ok_or(DispatchError::Unavailable)?;
+            ensure!(&owner == who, DispatchError::BadOrigin);
+            if amount > 0 {
+                T::Currency::transfer(&Self::pot(), who, amount, Preservation::Expendable)?;
+            }
+            Rewards::<T>::remove(opens);
+            Ok(amount)
+        }
+
         pub fn pot() -> T::AccountId {
             POT.into_account_truncating()
         }
@@ -212,7 +220,7 @@ pub mod pallet {
     impl<T: Config> Pallet<T> {
         /// IANI owed to miners must equal what the pot holds.
         pub fn unpaid() -> (u128, u128) {
-            let owed = Immature::<T>::iter_values().map(|(_, v)| v).sum();
+            let owed = Rewards::<T>::iter_values().map(|(_, v)| v).sum();
             (owed, T::Currency::total_balance(&Self::pot()))
         }
     }
