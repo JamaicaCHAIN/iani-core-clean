@@ -37,9 +37,23 @@ step :: Replay -> ByteString -> IO Replay
 step r line = case map B.unpack (B.words line) of
   ["network", n] -> pure r {seed = n, setup = Nothing, books = empty, records = Map.empty}
   ["block", item] -> pure r {mined = [bytes item], txs = [], out = [], records = Map.empty}
+  ["history"] -> do
+    -- The fixture starts with empty version 1 blocks to fund normal fees.
+    s <- maybe (stop "Missing network rules.") pure (setup r)
+    who <- maybe (stop "Missing miner.") pure (readMiner (mined r))
+    let b = open (books r)
+        ref = Reward (height b)
+        funded = case Map.lookup ref (claims b) of
+          Just (owner, _) -> act owner (Collect ref) b
+          Nothing -> b
+    pure r {books = seal (rules s) who 0 funded, mined = []}
   ["tx", raw, fee, ok] -> pure r {txs = (bytes raw, read fee, ok == "1") : txs r}
   ["kept-out", raw] -> pure r {out = (length (txs r), bytes raw) : out r}
   ["record", k, v] -> pure r {records = Map.insert (bytes k) (bytes v) (records r)}
+  ["end"] | null (mined r), Just s <- setup r -> do
+    let theirs = Map.filterWithKey (\k _ -> any (`Bytes.isPrefixOf` k) prefixes) (records r)
+    unless (storage s (books r) == theirs && null (unsound (books r))) $ stop "Historical balances differ."
+    pure r
   ["end"] -> maybe first (block r) (setup r)
   ["done"] -> r <$ finish (tally r)
   _ -> stop "Unreadable line."
@@ -95,7 +109,7 @@ finish :: Map String Int -> IO ()
 finish seen = do
   mapM_ (\(what, n) -> putStrLn (what ++ ": " ++ show n)) (Map.toList seen)
   let calls = [(2, 0), (2, 3), (2, 4)] ++ [(5, i) | i <- [0 .. 6]] :: [(Int, Int)]
-      expected = ["kept out", "pay nobody failed", "refused call failed"] ++ [show c ++ end | c <- calls, end <- [" worked", " failed"], (c, end) /= ((2, 4), " failed")]
+      expected = ["(5,7) worked", "kept out", "pay nobody failed", "refused call failed"] ++ [show c ++ end | c <- calls, end <- [" worked", " failed"], (c, end) /= ((2, 4), " failed")]
       rare = [e | e <- expected, maybe True (< 20) (Map.lookup e seen)]
   when (isNothing (Map.lookup "blocks" seen)) $ die "No blocks."
   unless (null rare) $ die ("Barely tested: " ++ show rare)

@@ -110,7 +110,7 @@ block w (stands, e) =
               , ("Miner", person (foundBy e))
               , ("New IANI", iani' (earned e))
               , ("Fees, paid to the miner", iani' (feesPaid e))
-              , ("The miner can spend these from", "block " <> number' (at e + maturity (rules (setup w))))
+              , ("The reward opens at", "block " <> number' (at e + maturity (rules (setup w))))
               ]
                 ++ [("Blocks after it", number' (top w - at e)) | stands]
                 ++ [("Hash", code (hex (name e))), ("Block before", link (if at e == 1 then "/" else "/block/" ++ hex (before e)) (code (hex (before e))))]
@@ -149,7 +149,8 @@ transaction w stands (h, i) s = case tx s of
         Present k n -> did "presented" "present" <> " " <> number' n <> " of " <> item k <> " to the seller"
         HandOver o -> did "handed over" "hand over" <> " order " <> number' o <> of'
         Cancel o -> did "cancelled" "cancel" <> " order " <> number' o <> of'
-        Refund k n -> did "took back" "take back" <> " the locked IANI for " <> number' n <> " expired units of " <> item k
+        Collect ref -> did "collected" "collect" <> " " <> claimName ref
+        Refund k n -> did "requested" "request" <> " a refund for " <> number' n <> " expired units of " <> item k
       PayAndStay _ to amount -> did "paid" "pay" <> " " <> iani' amount <> " to " <> person to
       PayAll _ to _ -> did "paid" "pay" <> " everything to " <> person to
       PayNobody _ -> did "paid" "pay" <> " something that is not an account"
@@ -159,6 +160,12 @@ transaction w stands (h, i) s = case tx s of
       (Refused _, _) -> "IANI does not allow this call."
       (PayNobody _, _) -> "Only accounts can hold IANI."
       _ -> mconcat (intersperse " " (map (str . reason) why))
+
+claimName :: Claim -> Builder
+claimName ref = case ref of
+  Reward h -> "Mining reward opening at block " <> number' h
+  Seller i -> "Seller proceeds for listing " <> number' i
+  Repaid i n -> "Refund " <> number' n <> " for listing " <> number' i
 
 reason :: Refusal -> String
 reason why = case why of
@@ -170,6 +177,7 @@ reason why = case why of
   NotEnoughUnits -> "The account did not have that many units."
   Zero -> "The amount was zero."
   UnknownListing -> "There is no such listing."
+  Unavailable -> "There is no open amount for this account."
   UnknownOrder -> "There is no such open order."
   TooBig -> "The total was too large."
   BadListing -> "The listing breaks the rules for listings."
@@ -185,17 +193,17 @@ account w who =
     "section"
     ( el "h1" "Account"
         <> el "p" (code (toAddress who))
-        <> (if who == escrowAccount (setup w) then el "p" "This account belongs to the chain. It holds the IANI locked behind goods tokens." else "")
-        <> (if who == rewardsAccount (setup w) then el "p" "This account belongs to the chain. It holds mining rewards until the miners can spend them." else "")
-        <> facts [("Can spend", iani' (coinsOf b who)), ("Mining rewards still waiting", iani' (sum (map snd waiting))), ("Transactions sent", number' (counterOf b who))]
+        <> (if who == escrowAccount (setup w) then el "p" "This account belongs to the chain. It holds the backing for goods tokens and uncollected proceeds and refunds." else "")
+        <> (if who == rewardsAccount (setup w) then el "p" "This account belongs to the chain. It holds mining rewards until the miners collect them." else "")
+        <> facts [("Can spend", iani' (coinsOf b who)), ("Held until collected", iani' (sum (map snd waiting))), ("Transactions sent", number' (counterOf b who))]
     )
     <> section' "Goods tokens" ["Token", "Units", "IANI locked behind them"] [[listingLink k g, number' n, iani' (n * backing (listing g))] | ((k, p), n) <- Map.toList (held b), p == who, Just g <- [Map.lookup k (goods b)]]
     <> section' "Selling" ["Token", "Sold", "Left"] [[listingLink k g, number' (sold g), number' (maxUnits (listing g) - sold g)] | (k, g) <- Map.toList (goods b), seller g == who]
-    <> section' "Rewards waiting" ["Can be spent from block", "Amount"] [[number' h, iani' n] | (h, n) <- take 25 waiting]
+    <> section' "Held amounts" ["Source", "Amount", "Open now"] [[claimName ref, iani' n, if available b who ref > 0 then "Yes" else "No"] | (ref, n) <- waiting]
     <> past w (Map.findWithDefault [] who (history (now w)))
   where
     b = books (now w)
-    waiting = [(h, n) | (h, (p, n)) <- Map.toList (rewards b), p == who]
+    waiting = [(h, n) | (h, (p, n)) <- Map.toList (claims b), p == who]
 
 past :: World -> [(Height, Int)] -> Builder
 past w refs
@@ -252,9 +260,9 @@ supply w =
           [ ("IANI that exists", iani' total)
           , ("Scheduled by block " ++ show h, iani' (scheduled h) <> if scheduled h == total then ", the same" else ", which differs")
           ]
-        <> el "p" "IANI comes only from mining. The first number adds up every account, waiting reward and lock. The second comes from the schedule alone."
+        <> el "p" "IANI comes only from mining. The first number adds up every account, held amount and lock. The second comes from the schedule alone."
     )
-    <> el "section" (el "h2" "Where it is" <> facts [("In accounts", iani' free), ("Mining rewards still waiting", iani' waiting), ("Locked behind goods tokens", iani' behind)])
+    <> el "section" (el "h2" "Where it is" <> facts [("In accounts", iani' free), ("Held until collected", iani' waiting), ("Locked behind goods tokens", iani' behind)])
     <> el
       "section"
       ( el "h2" "Schedule"
@@ -266,7 +274,7 @@ supply w =
     b = books (now w)
     h = height b
     free = sum (coins b)
-    waiting = sum (map snd (Map.elems (rewards b)))
+    waiting = sum (map snd (Map.elems (claims b)))
     behind = sum (map locked (Map.elems (goods b)))
     total = free + waiting + behind
 

@@ -44,12 +44,12 @@ data Result = Result
   , stages :: [Books] -- ^ The books as each transaction found them.
   , collected :: Amount -- ^ All fees.
   , created :: Amount -- ^ New IANI.
-  , released :: Maybe (Person, Amount) -- ^ A reward that can now be spent.
   }
 
 -- | What a network's first block fixes.
 data Setup = Setup
   { rules :: Network
+  , legacy :: Bool
   , spacing :: Integer -- ^ Seconds a block should take.
   , escrowAccount, rewardsAccount :: Person
     -- ^ Accounts of the chain itself: one holds the IANI behind goods tokens,
@@ -68,14 +68,14 @@ readGenesis first = do
     wait <- u32
     pure (wait, seconds)
   window <- entry "Goods" "RedemptionWindow" u64
-  name <- entry "System" "LastRuntimeUpgrade" (compact *> text)
+  (version, name) <- entry "System" "LastRuntimeUpgrade" ((,) <$> compact <*> text)
   (coin, escrow, waiting) <- case C.unpack name of
     "iani" -> Right ("IANI", "goods/es", "mine/pot")
     -- The first test network began before the rename.
     "jamaicachain" -> Right ("JMC", "jmc/good", "jmc/mine")
     other -> Left ("These rules are for IANI, not for " ++ show other ++ ".")
   let kept = [place "Mining" "NetworkRules", place "Goods" "RedemptionWindow", place "System" "LastRuntimeUpgrade"]
-  pure (Setup (Network B.empty (C.pack coin) wait window) seconds (chainAccount escrow) (chainAccount waiting) (Map.filterWithKey (\k _ -> k `elem` kept) first))
+  pure (Setup (Network B.empty (C.pack coin) wait window) (version == 1) seconds (chainAccount escrow) (chainAccount waiting) (Map.filterWithKey (\k _ -> k `elem` kept) first))
   where
     entry pallet item get = case Map.lookup (place pallet item) first of
       Nothing -> Left ("The first block has no " ++ pallet ++ " " ++ item ++ ".")
@@ -104,7 +104,7 @@ calls :: Map (Int, Int) Integer
 calls =
   Map.fromList $
     [((2, 0), 181695000), ((2, 3), 169635000), ((2, 4), 179674000)]
-      ++ [((5, i), 1100000000) | i <- [0 .. 6]]
+      ++ [((5, i), 1100000000) | i <- [0 .. 7]]
 
 -- | Runs a block. 'Left' means no honest node could have made it.
 runBlock :: Setup -> Books -> Block -> Either String (Books, Result)
@@ -113,16 +113,23 @@ runBlock setup before block = do
   let ran = reverse results
       fees = sum [fee | (_, (fee, _)) <- ran]
       done = seal net (miner block) fees after
-      result = Result (map snd ran) (map fst ran) fees (subsidy (height done)) (Map.lookup (height done) (rewards before))
+      result = Result (map snd ran) (map fst ran) fees (subsidy (height done))
   case unsound done of
     [] -> Right (done, result)
     why -> Left (unlines why)
   where
     net = rules setup
-    start = open before
+    start = releaseLegacy (open before)
+    -- Version 1 paid at maturity and on each successful goods operation.
+    releaseLegacy b
+      | legacy setup = Map.foldlWithKey' release b (claims b)
+      | otherwise = b
+    release b ref (owner, _)
+      | available b owner ref > 0 = act owner (Collect ref) b
+      | otherwise = b
     next (books, results) (tx, size, cost) = do
       (after, outcome) <- runTx net books tx size cost
-      Right (after, (books, outcome) : results)
+      Right (releaseLegacy after, (books, outcome) : results)
 
 -- | Runs one transaction. 'Left' if it may not be in a block at all.
 runTx :: Network -> Books -> Sent -> Integer -> Amount -> Either String (Books, (Amount, Outcome))
@@ -131,6 +138,7 @@ runTx net books tx size cost = case tx of
   Unsigned -> Right (books, (0, Failed []))
   Signed me counted extra asked _
     | counted /= counterOf books me -> Left ("Transaction " ++ show counted ++ " of " ++ toAddress me ++ " is out of order.")
+    | Do _ (Collect ref) <- asked, available books me ref == 0 -> Left "This amount cannot be collected."
     -- A fee may not empty the account.
     | coinsOf books me <= fee -> Left (toAddress me ++ " cannot pay the fee.")
     | otherwise -> Right (forget me after, (fee, outcome))
@@ -169,7 +177,7 @@ storage setup b =
   Map.fromList $
     [(place "Balances" "TotalIssuance", putU128 issued)]
       ++ [(place "System" "Account" <> blake2_128 who <> who, account who n) | (who, n) <- Map.toList everyone]
-      ++ [(place "Mining" "Immature" <> hashed (putU32 h), who <> putU128 n) | (h, (who, n)) <- Map.toList (rewards b)]
+      ++ [(claimKey ref, who <> putU128 n) | (ref, (who, n)) <- Map.toList (claims b)]
       ++ [(place "Goods" "Goods" <> hashed (putU64 i), item g) | (i, g) <- Map.toList (goods b)]
       ++ [(place "Goods" "Holdings" <> hashed (putU64 i) <> blake2_128 who <> who, putU64 n) | ((i, who), n) <- Map.toList (held b)]
       ++ [(place "Goods" "Redemptions" <> hashed (putU64 i), order o) | (i, o) <- Map.toList (orders b)]
@@ -177,8 +185,13 @@ storage setup b =
       ++ [(place "Goods" "NextRedemption", putU64 (nextOrder b)) | nextOrder b > 0]
   where
     hashed key = twox64 key <> key
-    waiting = sum (map snd (Map.elems (rewards b)))
-    behind = sum (map locked (Map.elems (goods b)))
+    claimKey (Reward h)
+      | legacy setup = place "Mining" "Immature" <> hashed (putU32 h)
+      | otherwise = place "Mining" "Rewards" <> hashed (putU64 h)
+    claimKey (Seller i) = place "Goods" "Payouts" <> hashed (B.singleton 1 <> putU64 i)
+    claimKey (Repaid i n) = place "Goods" "Payouts" <> hashed (B.singleton 2 <> putU64 i <> putU64 n)
+    waiting = sum [n | (Reward _, (_, n)) <- Map.toList (claims b)]
+    behind = sum (map locked (Map.elems (goods b))) + sum (map snd (Map.elems (claims b))) - waiting
     issued = sum (coins b) + waiting + behind
     everyone = give (escrowAccount setup) behind (give (rewardsAccount setup) waiting (coins b))
     -- Transactions sent, three counts of what keeps the account alive, then
@@ -203,6 +216,8 @@ prefixes =
   [ place "Balances" "TotalIssuance"
   , place "System" "Account"
   , place "Mining" "Immature"
+  , place "Mining" "Rewards"
+  , place "Goods" "Payouts"
   , place "Goods" "Goods"
   , place "Goods" "Holdings"
   , place "Goods" "Redemptions"

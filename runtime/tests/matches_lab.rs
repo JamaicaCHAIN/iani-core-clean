@@ -5,6 +5,7 @@
 use codec::Encode;
 use frame_support::{assert_noop, traits::fungible::Inspect};
 use iani_rules::{
+    claim::Claim,
     goods::Listing,
     ledger::{Call, Params, State, Tx},
 };
@@ -74,6 +75,7 @@ fn sign(from: &Pair, call: RuntimeCall) -> UncheckedExtrinsic {
         frame_system::CheckTxVersion::new(),
         frame_system::CheckGenesis::new(),
         frame_system::CheckEra::from(Era::Immortal),
+        iani_runtime::CheckCollection,
         frame_system::CheckNonce::from(System::account_nonce(id(from))),
         frame_system::CheckWeight::new(),
         pallet_transaction_payment::ChargeTransactionPayment::from(0),
@@ -92,6 +94,7 @@ fn for_node(call: &Call) -> RuntimeCall {
                 value: amount,
             })
         }
+        Call::Collect(claim) => G::collect { claim },
         Call::CreateGoods(listing) => G::list { listing },
         Call::BuyGoods { goods, units } => G::buy { goods, units },
         Call::TransferGoods { goods, to, units } => G::send {
@@ -139,7 +142,10 @@ fn both(lab: &mut State, from: &Pair, call: Call) -> bool {
         account.free -= fee;
         account.nonce += 1;
     }
-    lab.immature.get_mut(&(lab.height + P.maturity)).unwrap().1 += fee;
+    lab.claims
+        .get_mut(&Claim::Reward(lab.height + P.maturity))
+        .unwrap()
+        .1 += fee;
     outcome.is_ok()
 }
 
@@ -174,10 +180,28 @@ fn compare(lab: &State, people: &[Pair]) {
         assert_eq!(stored.encode(), expected.encode());
     }
     let locked: u128 = lab.goods.values().map(|g| g.escrow).sum();
-    assert_eq!(Balances::balance(&Goods::escrow()), locked);
-    let (owed, held) = Mining::unpaid();
-    assert_eq!(owed, held);
-    assert_eq!(owed, lab.immature.values().map(|(_, v)| v).sum::<u128>());
+    let mut payouts = 0;
+    let mut rewards = 0;
+    for (claim, (who, amount)) in &lab.claims {
+        let actual = match claim {
+            Claim::Reward(h) => {
+                rewards += amount;
+                pallet_iani_mining::Rewards::<Runtime>::get(h)
+            }
+            _ => {
+                payouts += amount;
+                pallet_iani_goods::Payouts::<Runtime>::get(claim)
+            }
+        };
+        assert_eq!(actual, Some(((*who).into(), *amount)));
+    }
+    assert_eq!(
+        lab.claims.len(),
+        pallet_iani_mining::Rewards::<Runtime>::iter().count()
+            + pallet_iani_goods::Payouts::<Runtime>::iter().count()
+    );
+    assert_eq!(Balances::balance(&Goods::escrow()), locked + payouts);
+    assert_eq!(Mining::unpaid(), (rewards, rewards));
 }
 
 struct Dice(u64);
@@ -199,7 +223,7 @@ fn random_step(dice: &mut Dice, lab: &State, people: &[Pair]) -> (usize, Call) {
     let mut goods = lab.next_goods.saturating_sub(dice.roll(4));
     let mut units = dice.roll(4);
     let mut redemption = lab.next_redemption.saturating_sub(dice.roll(4));
-    let kind = dice.roll(12);
+    let kind = dice.roll(16);
     let person = |who: &[u8; 32]| people.iter().position(|p| id(p) == (*who).into()).unwrap();
 
     if dice.roll(4) > 0 {
@@ -243,7 +267,15 @@ fn random_step(dice: &mut Dice, lab: &State, people: &[Pair]) -> (usize, Call) {
         6 | 7 => Call::Present { goods, units },
         8 | 9 => Call::Fulfil { redemption },
         10 => Call::Cancel { redemption },
-        _ => Call::Refund { goods, units },
+        11 => Call::Refund { goods, units },
+        _ => {
+            let index = dice.roll(lab.claims.len() as u64) as usize;
+            let (&claim, (who, _)) = lab.claims.iter().nth(index).unwrap();
+            if dice.roll(4) > 0 {
+                from = person(who);
+            }
+            Call::Collect(claim)
+        }
     };
     (from, call)
 }
@@ -257,10 +289,21 @@ fn random_transactions_give_the_same_books() {
         let mut dice = Dice(seed * 0x9e37_79b9);
         let mut lab = State::default();
         network().execute_with(|| {
-            for height in 1..=250u32 {
+            for height in 1..=257u32 {
                 let miner = id(&people[height as usize % people.len()]);
                 open_block(height, mined_by(&miner));
                 lab.apply_block(&P, &CHAIN, miner.into(), []).unwrap();
+                // Replay seven empty historical blocks for existing fee balances.
+                if height <= 7 {
+                    let claim = Claim::Reward(height.into());
+                    if let Some((who, n)) = lab.claims.remove(&claim) {
+                        lab.accounts.entry(who).or_default().free += n;
+                        Goods::collect(RuntimeOrigin::signed(who.into()), claim).unwrap();
+                    }
+                    Executive::finalize_block();
+                    compare(&lab, &people);
+                    continue;
+                }
                 for _ in 0..dice.roll(8) {
                     let (from, call) = random_step(&mut dice, &lab, &people);
                     let kind = format!("{call:?}");
@@ -274,7 +317,7 @@ fn random_transactions_give_the_same_books() {
         });
     }
     println!("{seen:?}");
-    assert_eq!(seen.len(), 8);
+    assert_eq!(seen.len(), 9);
     for (kind, [accepted, refused]) in seen {
         assert!(accepted >= 20 && refused >= 20, "{kind} is barely tested");
     }
@@ -313,5 +356,51 @@ fn a_block_without_a_miner_is_invalid() {
     network().execute_with(|| {
         open_block(1, Digest::default());
         Executive::finalize_block();
+    });
+}
+
+#[test]
+fn refused_collections_leave_the_entire_runtime_unchanged() {
+    network().execute_with(|| {
+        let owner = person(1);
+        let other = person(2);
+        for height in 1..=5 {
+            open_block(
+                height,
+                mined_by(&id(if height == 2 { &other } else { &owner })),
+            );
+            Executive::finalize_block();
+        }
+        open_block(6, mined_by(&id(&owner)));
+        // Simulate past earnings for both signers so a bad claim cannot
+        // be rejected just because the signer has no fee balance.
+        for (who, opens) in [(&owner, 4), (&other, 5)] {
+            Goods::collect(RuntimeOrigin::signed(id(who)), Claim::Reward(opens)).unwrap();
+        }
+        let collect = |who: &Pair, opens| sign(who, for_node(&Call::Collect(Claim::Reward(opens))));
+        let refuse = |who: &Pair, opens| {
+            let before = sp_io::storage::root(sp_runtime::StateVersion::V1);
+            // Run the signed payload and every extension directly. Executive
+            // records the offered bytes before validation, a temporary write
+            // discarded by the block builder on invalid transactions.
+            use frame_support::dispatch::GetDispatchInfo;
+            use sp_runtime::traits::{Applyable, Checkable};
+            let xt = collect(who, opens);
+            let len = xt.encoded_size();
+            let checked = xt
+                .check(&frame_system::ChainContext::<Runtime>::default())
+                .unwrap();
+            let info = checked.get_dispatch_info();
+            assert!(checked.apply::<Runtime>(&info, len).is_err());
+            assert_eq!(sp_io::storage::root(sp_runtime::StateVersion::V1), before);
+        };
+        refuse(&owner, 7);
+        refuse(&other, 6);
+        let issued = Balances::total_issuance();
+        Executive::apply_extrinsic(collect(&owner, 6))
+            .unwrap()
+            .unwrap();
+        assert_eq!(Balances::total_issuance(), issued);
+        refuse(&owner, 6);
     });
 }

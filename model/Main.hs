@@ -59,6 +59,13 @@ step r (at, line) = case B.words line of
   [k, seed, chain, wait, window]
     | k == B.pack "network" ->
         pure r {net = Network (unhex chain) (B.pack "IANI") (number wait) (number window), run = seed, books = empty}
+  [k, miner] | k == B.pack "history" ->
+    let b = open (books r)
+        ref = Reward (height b)
+        funded = case Map.lookup ref (claims b) of
+          Nothing -> b
+          Just (who, _) -> act who (Collect ref) b
+     in pure r {books = seal (net r) (unhex miner) 0 funded}
   [k] | k == B.pack "block" -> pure r {books = open (books r), fees = 0, said = []}
   k : outcome : rest | k == B.pack "tx" -> transaction (B.unpack outcome) (parseTx rest)
   [k, miner] | k == B.pack "mined" -> closeBlock (unhex miner)

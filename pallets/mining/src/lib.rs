@@ -152,7 +152,10 @@ pub mod pallet {
     impl<T: Config> Pallet<T> {
         pub fn collect(who: &T::AccountId, opens: u64) -> Result<u128, DispatchError> {
             let now = frame_system::Pallet::<T>::block_number().unique_saturated_into();
-            ensure!(iani_rules::claim::Claim::Reward(opens).open(now), DispatchError::Unavailable);
+            ensure!(
+                iani_rules::claim::Claim::Reward(opens).open(now),
+                DispatchError::Unavailable
+            );
             let (owner, amount) = Rewards::<T>::get(opens).ok_or(DispatchError::Unavailable)?;
             ensure!(&owner == who, DispatchError::BadOrigin);
             T::Currency::transfer(&Self::pot(), who, amount, Preservation::Expendable)?;

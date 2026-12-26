@@ -4,7 +4,8 @@ use alloc::{collections::BTreeMap, vec::Vec};
 use codec::{Decode, Encode};
 
 use crate::{
-    claim::{Claim, accrue}, emission,
+    claim::{accrue, Claim},
+    emission,
     goods::{Goods, GoodsId, Listing, Redemption, RedemptionId, Refused},
     AccountId,
 };
@@ -78,7 +79,7 @@ pub struct Account {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Params {
-    /// Blocks before a miner can spend a reward.
+    /// Blocks before a miner can collect a reward.
     pub maturity: u64,
     /// Blocks a seller has to answer before a holder can withdraw.
     pub redemption_window: u64,
@@ -273,13 +274,15 @@ impl State {
                     return Err(Error::InsufficientUnits);
                 }
                 let owed = g.refund(self.height, *units)?;
-                self.hold(Claim::Refund(*goods,g.refunded), from, owed)?;
+                self.hold(Claim::Refund(*goods, g.refunded), from, owed)?;
                 self.goods.insert(*goods, g);
                 self.take_units(*goods, from, *units)?;
             }
             Call::Collect(claim) => {
                 let amount = self.collectible(*claim, from)?;
-                self.free(&from).checked_add(amount).ok_or(Error::Overflow)?;
+                self.free(&from)
+                    .checked_add(amount)
+                    .ok_or(Error::Overflow)?;
                 self.claims.remove(claim);
                 self.credit(&from, amount);
             }
@@ -288,14 +291,18 @@ impl State {
     }
 
     fn collectible(&self, claim: Claim, who: AccountId) -> Result<u128, Error> {
-        self.claims.get(&claim).filter(|(owner,_)| *owner == who && claim.open(self.height))
-            .map(|(_,amount)| *amount).ok_or(Error::Unavailable)
+        self.claims
+            .get(&claim)
+            .filter(|(owner, _)| *owner == who && claim.open(self.height))
+            .map(|(_, amount)| *amount)
+            .ok_or(Error::Unavailable)
     }
 
     fn hold(&mut self, claim: Claim, owner: AccountId, amount: u128) -> Result<(), Error> {
         if amount > 0 {
-            let old = self.claims.get(&claim).map_or(0, |(_,n)| *n);
-            self.claims.insert(claim, (owner, accrue(old,amount).ok_or(Error::Overflow)?));
+            let old = self.claims.get(&claim).map_or(0, |(_, n)| *n);
+            self.claims
+                .insert(claim, (owner, accrue(old, amount).ok_or(Error::Overflow)?));
         }
         Ok(())
     }

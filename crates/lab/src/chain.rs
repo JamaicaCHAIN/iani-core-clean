@@ -17,7 +17,7 @@ use crate::{
     wallet::SignedTx,
 };
 
-pub const VERSION: u16 = 1;
+pub const VERSION: u16 = 2;
 pub const MAX_BLOCK_BYTES: usize = 1 << 20;
 
 /// Everything that makes one network different from another. All of it is
@@ -143,6 +143,7 @@ pub struct Chain {
     best: Vec<BlockId>,
     state: State,
     hasher: Hasher,
+    legacy_prefix: u64,
 }
 
 impl Chain {
@@ -154,6 +155,7 @@ impl Chain {
             total_work: U256::zero(),
         };
         Self {
+            legacy_prefix: 0,
             hasher: Hasher::new(spec.algorithm),
             spec,
             genesis,
@@ -162,6 +164,21 @@ impl Chain {
             best: vec![genesis],
             state: State::default(),
         }
+    }
+
+    /// Demo fixture only. Replay an empty prefix with version 1 reward
+    /// payments, so public accounts have already mined the fees they need.
+    /// Bind the fixture to its own genesis, distinct from a fresh network.
+    pub fn demo_history(mut spec: Spec, blocks: u64) -> Self {
+        spec.name = "iani-demo-history";
+        let mut chain = Self::new(spec);
+        chain.legacy_prefix = blocks;
+        let mut entry = chain.blocks.remove(&chain.genesis).unwrap();
+        entry.block.header.parent = blake2_256(&(entry.block.header.parent, blocks).encode());
+        chain.genesis = entry.block.header.id();
+        chain.best[0] = chain.genesis;
+        chain.blocks.insert(chain.genesis, entry);
+        chain
     }
 
     /// Identifies this network. Goes into every transaction.
@@ -392,10 +409,22 @@ impl Chain {
     }
 
     fn run(&self, state: &mut State, author: AccountId, txs: &[SignedTx]) -> Result<(), Rejected> {
-        let txs = txs.iter().map(|s| &s.tx as &Tx);
+        let transactions = txs.iter().map(|s| &s.tx as &Tx);
         state
-            .apply_block(&self.spec.ledger, &self.genesis, author, txs)
-            .map_err(Rejected::BadTx)
+            .apply_block(&self.spec.ledger, &self.genesis, author, transactions)
+            .map_err(Rejected::BadTx)?;
+        if state.height <= self.legacy_prefix {
+            if !txs.is_empty() {
+                return Err(Rejected::BadTx(ledger::Error::WrongChain));
+            }
+            if let Some((miner, amount)) = state
+                .claims
+                .remove(&iani_rules::claim::Claim::Reward(state.height))
+            {
+                state.accounts.entry(miner).or_default().free += amount;
+            }
+        }
+        Ok(())
     }
 
     fn execute(&self, state: &mut State, block: &Block) -> Result<(), Rejected> {

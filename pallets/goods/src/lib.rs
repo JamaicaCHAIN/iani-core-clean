@@ -3,8 +3,8 @@
 
 #![cfg_attr(not(feature = "std"), no_std)]
 
-pub use pallet::*;
 pub use iani_rules::claim::Claim;
+pub use pallet::*;
 
 pub trait Rewards<Account> {
     fn collect(who: &Account, opens: u64) -> Result<u128, sp_runtime::DispatchError>;
@@ -125,7 +125,11 @@ pub mod pallet {
             units: u64,
             repaid: u128,
         },
-        Collected { owner: T::AccountId, claim: Claim, amount: u128 },
+        Collected {
+            owner: T::AccountId,
+            claim: Claim,
+            amount: u128,
+        },
     }
 
     #[pallet::error]
@@ -308,7 +312,11 @@ pub mod pallet {
         pub fn collect(origin: OriginFor<T>, claim: Claim) -> DispatchResult {
             let owner = ensure_signed(origin)?;
             let amount = Self::release(&owner, claim)?;
-            Self::deposit_event(Event::Collected {owner, claim, amount});
+            Self::deposit_event(Event::Collected {
+                owner,
+                claim,
+                amount,
+            });
             Ok(())
         }
     }
@@ -316,9 +324,9 @@ pub mod pallet {
     impl<T: Config> Pallet<T> {
         fn hold(claim: Claim, who: &T::AccountId, amount: u128) -> DispatchResult {
             if amount > 0 {
-                let old = Payouts::<T>::get(claim).map_or(0, |(_,n)| n);
+                let old = Payouts::<T>::get(claim).map_or(0, |(_, n)| n);
                 let total = iani_rules::claim::accrue(old, amount).ok_or(Error::<T>::Overflow)?;
-                Payouts::<T>::insert(claim, (who,total));
+                Payouts::<T>::insert(claim, (who, total));
             }
             Ok(())
         }

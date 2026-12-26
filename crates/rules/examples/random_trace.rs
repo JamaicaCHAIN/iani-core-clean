@@ -156,7 +156,9 @@ fn random_tx(dice: &mut Dice, now: &State) -> Tx {
         _ => {
             let nth = dice.roll(now.claims.len() as u64 + 1) as usize;
             if let Some((&claim, &(who, _))) = now.claims.iter().nth(nth) {
-                if sensible { from = who; }
+                if sensible {
+                    from = who;
+                }
                 Call::Collect(claim)
             } else {
                 Call::Collect(Claim::Reward(now.height))
@@ -231,7 +233,7 @@ fn reference(claim: Claim) -> String {
     match claim {
         Claim::Reward(h) => format!("Reward {h}"),
         Claim::Seller(i) => format!("Seller {i}"),
-        Claim::Refund(i,n) => format!("Repaid {i} {n}"),
+        Claim::Refund(i, n) => format!("Repaid {i} {n}"),
     }
 }
 
@@ -339,6 +341,16 @@ fn main() -> io::Result<()> {
         )?;
         let mut dice = Dice::new(seed);
         let mut state = State::default();
+        // A short empty history under the earlier public rules supplies
+        // transaction fees. All balances come from scheduled mining.
+        for height in 1..=P.maturity + 4 {
+            let miner = PEOPLE[(height as usize - 1) % PEOPLE.len()];
+            state.apply_block(&P, &CHAIN, miner, []).unwrap();
+            if let Some((who, n)) = state.claims.remove(&Claim::Reward(height)) {
+                state.accounts.entry(who).or_default().free += n;
+            }
+            writeln!(out, "history {}", hex(&miner))?;
+        }
         for _ in 0..BLOCKS {
             writeln!(out, "block")?;
             let miner = dice.pick(&PEOPLE);

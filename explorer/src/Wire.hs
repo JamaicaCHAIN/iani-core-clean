@@ -29,7 +29,7 @@ import Data.ByteString (ByteString)
 import qualified Data.ByteString.Char8 as C
 import qualified Data.ByteString.Lazy as L
 
-import Rules (Action (..), Amount, Listing (..), Person)
+import Rules (Action (..), Claim (..), Amount, Listing (..), Person)
 
 -- | A transaction as it stands in a block.
 data Sent
@@ -104,6 +104,13 @@ call = do
     (5, 4) -> Do place . HandOver <$> u64
     (5, 5) -> Do place . Cancel <$> u64
     (5, 6) -> Do place <$> (Refund <$> u64 <*> u64)
+    (5, 7) -> do
+      tag <- getWord8
+      Do place . Collect <$> case tag of
+        0 -> Reward <$> u64
+        1 -> Seller <$> u64
+        2 -> Repaid <$> u64 <*> u64
+        _ -> fail "unknown collection reference"
     _ -> Refused place <$ getRemainingLazyByteString
 
 -- | An account can be written in several ways. The chain accepts one.

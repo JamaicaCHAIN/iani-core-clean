@@ -7,7 +7,7 @@ use iani_lab::{
     pow::{Algorithm, Hasher},
     wallet::{SignedTx, Wallet},
 };
-use iani_rules::{emission, goods::Listing, ledger::Call, COIN, SYMBOL};
+use iani_rules::{claim::Claim, emission, goods::Listing, ledger::Call, COIN, SYMBOL};
 
 const USAGE: &str = "\
 iani-lab: IANI on one machine. Coins here are worth nothing.
@@ -73,7 +73,7 @@ fn demo() {
         ["Kemar", "Tanya", "Miss P", "Devon", "Ann", "Ben"].map(Wallet::insecure_named);
     let mut d = Demo {
         time: 1_798_000_000,
-        chain: Chain::new(Spec::lab()),
+        chain: Chain::demo_history(Spec::lab(), 12),
     };
 
     println!("1. Kemar and Tanya mine on ordinary CPUs. Nobody starts with any IANI.");
@@ -81,9 +81,22 @@ fn demo() {
     for i in 0..60 {
         d.mine(if i % 3 == 0 { &tanya } else { &kemar }, &[]);
     }
+    println!("  The first 12 empty blocks simulate past public rewards to fund ordinary fees.");
+    let mut pool = Vec::new();
+    for (claim, (owner, _)) in &d.chain.state().claims {
+        if *owner == kemar.id() && claim.open(60) {
+            pool.push(kemar.call(
+                d.chain.genesis(),
+                pool.len() as u64,
+                80,
+                Call::Collect(*claim),
+            ));
+        }
+    }
+    d.mine(&tanya, &pool);
     let s = d.chain.state();
     println!(
-        "  60 blocks in {:.1}s, {} created, Kemar can spend {}\n",
+        "  61 blocks including reward collections in {:.1}s, {} created, Kemar can spend {}\n",
         started.elapsed().as_secs_f32(),
         coins(s.issued),
         coins(s.free(&kemar.id()))
@@ -130,7 +143,7 @@ fn demo() {
         &cook,
         &tanya,
         jerk,
-        "Miss P lists JERK at 2 IANI, 25% paid at sale",
+        "Miss P lists JERK at 2 IANI, 25% collectible at sale",
     );
     let apple = listing("APPLE", "One bag of six otaheite apples", COIN / 4, 0);
     d.act(
@@ -168,9 +181,15 @@ fn demo() {
         &cook,
         &tanya,
         fulfil,
-        "Miss P hands over the food: token burned, escrow paid",
+        "Miss P hands over the food: token burned, proceeds held",
     );
 
+    d.act(
+        &cook,
+        &tanya,
+        Call::Collect(Claim::Seller(0)),
+        "Miss P collects her proceeds",
+    );
     println!("\n6. Devon never shows up. The listing expires and Ben gets his IANI back.");
     while d.chain.height() < expires_at {
         d.mine(&kemar, &[]);
@@ -178,13 +197,19 @@ fn demo() {
     let before = d.chain.state().free(&ben.id());
     let refund = Call::Refund { goods: 1, units: 1 };
     d.act(&ben, &tanya, refund, "Ben returns the expired APPLE");
+    d.act(
+        &ben,
+        &tanya,
+        Call::Collect(Claim::Refund(1, 1)),
+        "Ben collects his refund",
+    );
     println!(
         "  Ben's balance went up by {}",
         coins(d.chain.state().free(&ben.id()) - before)
     );
 
     println!("\n7. A second node checks every block from the start.");
-    let mut second = Chain::new(Spec::lab());
+    let mut second = Chain::demo_history(Spec::lab(), 12);
     for height in 1..=d.chain.height() {
         let block = d
             .chain

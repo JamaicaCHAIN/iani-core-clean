@@ -48,6 +48,7 @@ fn signed(key: &Pair, call: RuntimeCall, height: u64, nonce: u32) -> String {
         frame_system::CheckTxVersion::new(),
         frame_system::CheckGenesis::new(),
         frame_system::CheckEra::from(Era::mortal(64, height)),
+        iani_runtime::CheckCollection,
         frame_system::CheckNonce::from(nonce),
         frame_system::CheckWeight::new(),
         pallet_transaction_payment::ChargeTransactionPayment::from(0),
@@ -58,6 +59,7 @@ fn signed(key: &Pair, call: RuntimeCall, height: u64, nonce: u32) -> String {
         VERSION.transaction_version,
         Hash::from(GENESIS),
         Hash::from(BORN),
+        (),
         (),
         (),
         (),
@@ -116,9 +118,24 @@ fn transactions(key: &Pair, other: &AccountId) -> Value {
         ("present", goods(Call::present { goods: 3, units: 1 })),
         ("fulfil", goods(Call::fulfil { redemption: 300 })),
         ("cancel", goods(Call::cancel { redemption: 300 })),
-        ("collectReward", goods(Call::collect { claim: Claim::Reward(101) })),
-        ("collectSeller", goods(Call::collect { claim: Claim::Seller(3) })),
-        ("collectRefund", goods(Call::collect { claim: Claim::Refund(3, 1) })),
+        (
+            "collectReward",
+            goods(Call::collect {
+                claim: Claim::Reward(101),
+            }),
+        ),
+        (
+            "collectSeller",
+            goods(Call::collect {
+                claim: Claim::Seller(3),
+            }),
+        ),
+        (
+            "collectRefund",
+            goods(Call::collect {
+                claim: Claim::Refund(3, 1),
+            }),
+        ),
         ("refund", goods(Call::refund { goods: 3, units: 1 })),
     ];
     // Each at its own height and counter, to cover their encodings too.
@@ -247,7 +264,8 @@ fn events(who: &AccountId) -> Value {
         }
         .into(),
         Event::Collected {
-            owner: who(), claim: Claim::Reward(101),
+            owner: who(),
+            claim: Claim::Reward(101),
             amount: 1,
         }
         .into(),
@@ -312,7 +330,8 @@ fn events(who: &AccountId) -> Value {
     let mut all: Vec<EventRecord<RuntimeEvent, Hash>> = vec![EventRecord {
         phase: Phase::Initialization,
         event: Event::Collected {
-            owner: who(), claim: Claim::Reward(101),
+            owner: who(),
+            claim: Claim::Reward(101),
             amount: 9,
         }
         .into(),

@@ -1,6 +1,7 @@
 //! The life of a goods token, and a random walk over every transaction type.
 
 use iani_rules::{
+    claim::Claim,
     goods::{Listing, Refused},
     ledger::{Call, Error, Params, State, Tx},
     AccountId, COIN,
@@ -15,6 +16,42 @@ const MINER: AccountId = [1; 32];
 const COOK: AccountId = [2; 32];
 const ANN: AccountId = [3; 32];
 const BOB: AccountId = [4; 32];
+
+fn collect_once(s: &mut State, who: AccountId, claim: Claim, amount: u128) {
+    let call = Call::Collect(claim);
+    assert_eq!(s.claims[&claim], (who, amount));
+    assert_eq!(send(s, BOB, call.clone()), Err(Error::Unavailable));
+    let before = s.free(&who);
+    let fees = s.free(&MINER);
+    send(s, who, call.clone()).unwrap();
+    assert_eq!(s.free(&who) + (s.free(&MINER) - fees), before + amount);
+    assert_eq!(send(s, who, call), Err(Error::Unavailable));
+    s.audit().unwrap();
+}
+
+#[test]
+fn opening_is_not_payment_and_fees_are_held_too() {
+    let mut s = funded();
+    let tx = Tx {
+        chain: CHAIN,
+        from: ANN,
+        nonce: 0,
+        fee: 20_000,
+        valid_until: u64::MAX,
+        call: Call::Transfer { to: BOB, amount: 1 },
+    };
+    s.apply_block(&P, &CHAIN, COOK, [&tx]).unwrap();
+    let claim = Claim::Reward(s.height + 1);
+    let amount = iani_rules::emission::subsidy(s.height) + tx.fee;
+    assert_eq!(
+        send(&mut s, COOK, Call::Collect(claim)),
+        Err(Error::Unavailable)
+    );
+    let before = s.free(&COOK);
+    mine(&mut s, 1);
+    assert_eq!(s.free(&COOK), before);
+    collect_once(&mut s, COOK, claim, amount);
+}
 
 fn jerk_chicken(expires_at: u64) -> Listing {
     Listing {
@@ -61,6 +98,12 @@ fn mine(s: &mut State, blocks: u64) {
 fn funded() -> State {
     let mut s = State::default();
     mine(&mut s, 200);
+    // Model an already funded public account using only past mined IANI.
+    let (_, past) = s.claims.remove(&Claim::Reward(2)).unwrap();
+    s.accounts.entry(MINER).or_default().free = past;
+    for h in 190..=195 {
+        send(&mut s, MINER, Call::Collect(Claim::Reward(h))).unwrap();
+    }
     for who in [COOK, ANN, BOB] {
         send(
             &mut s,
@@ -82,7 +125,12 @@ fn buy_present_and_eat() {
     send(&mut s, COOK, Call::CreateGoods(jerk_chicken(end))).unwrap();
     let cook = s.free(&COOK);
     send(&mut s, ANN, Call::BuyGoods { goods: 0, units: 2 }).unwrap();
-    assert_eq!(s.free(&COOK), cook + 400, "a quarter of 1600 up front");
+    assert_eq!(s.free(&COOK), cook);
+    assert_eq!(
+        s.claims[&Claim::Seller(0)],
+        (COOK, 400),
+        "a quarter of 1600 up front"
+    );
     assert_eq!(s.goods[&0].escrow, 1_200);
 
     // It trades like any token: Ann gives one to Bob, and Bob eats.
@@ -105,6 +153,8 @@ fn buy_present_and_eat() {
     send(&mut s, COOK, Call::Fulfil { redemption: 0 }).unwrap();
     assert_eq!(s.goods[&0].redeemed, 1);
     assert_eq!(s.goods[&0].escrow, 600);
+    assert_eq!(s.claims[&Claim::Seller(0)], (COOK, 1000));
+    collect_once(&mut s, COOK, Claim::Seller(0), 1000);
     assert_eq!(
         send(&mut s, COOK, Call::Fulfil { redemption: 0 }),
         Err(Error::UnknownRedemption),
@@ -143,6 +193,7 @@ fn seller_disappears_and_holder_is_repaid() {
     );
     send(&mut s, ANN, refund.clone()).unwrap();
     assert_eq!(s.goods[&0].escrow, 0);
+    collect_once(&mut s, ANN, Claim::Refund(0, 1), 600);
     assert_eq!(send(&mut s, ANN, refund), Err(Error::InsufficientUnits));
 }
 

@@ -6,6 +6,7 @@ use std::{fmt, path::PathBuf, time::Duration};
 use codec::{Decode, Encode};
 use frame_system::{EventRecord, Phase};
 use iani_rules::{
+    claim::Claim,
     goods::{self, Listing},
     COIN, SYMBOL,
 };
@@ -73,12 +74,18 @@ enum Action {
     Send { goods: u64, to: String, units: u64 },
     /// Buyer: "I am here for my order."
     Present { goods: u64, units: u64 },
-    /// Seller: "Handed over." Burns the units and pays you what was locked.
+    /// Seller: "Handed over." Burns the units and holds the proceeds for collection.
     Fulfil { redemption: u64 },
     /// Call off an order that was presented.
     Cancel { redemption: u64 },
     /// Swap expired units for the IANI locked behind them.
     Refund { goods: u64, units: u64 },
+    /// Collect a mining reward by its opening block.
+    CollectReward { opens: u64 },
+    /// Collect the seller's proceeds for one listing.
+    CollectSeller { goods: u64 },
+    /// Collect a refund by listing and cumulative refunded units at return.
+    CollectRefund { goods: u64, refunded: u64 },
 }
 
 /// IANI, written with up to eight decimal places.
@@ -154,6 +161,15 @@ impl Wallet {
             }
             &Action::Fulfil { redemption } => RuntimeCall::Goods(Goods::fulfil { redemption }),
             &Action::Cancel { redemption } => RuntimeCall::Goods(Goods::cancel { redemption }),
+            &Action::CollectReward { opens } => RuntimeCall::Goods(Goods::collect {
+                claim: Claim::Reward(opens),
+            }),
+            &Action::CollectSeller { goods } => RuntimeCall::Goods(Goods::collect {
+                claim: Claim::Seller(goods),
+            }),
+            &Action::CollectRefund { goods, refunded } => RuntimeCall::Goods(Goods::collect {
+                claim: Claim::Refund(goods, refunded),
+            }),
             &Action::Refund { goods, units } => RuntimeCall::Goods(Goods::refund { goods, units }),
         };
         node.send(&key, call).await
@@ -289,6 +305,7 @@ impl Node {
             frame_system::CheckTxVersion::new(),
             frame_system::CheckGenesis::new(),
             frame_system::CheckEra::from(era),
+            iani_runtime::CheckCollection,
             frame_system::CheckNonce::from(nonce),
             frame_system::CheckWeight::new(),
             pallet_transaction_payment::ChargeTransactionPayment::from(0),
@@ -299,6 +316,7 @@ impl Node {
             VERSION.transaction_version,
             genesis,
             born,
+            (),
             (),
             (),
             (),
@@ -389,13 +407,17 @@ fn describe(event: &Event<Runtime>) -> String {
             ..
         } => format!("Presented {units} of goods {goods} as redemption {redemption}"),
         Event::Fulfilled { redemption, paid } => format!(
-            "Redemption {redemption} handed over. The seller received {}",
+            "Redemption {redemption} handed over. The seller can collect {}",
             Amount(*paid)
         ),
         Event::Cancelled { redemption } => format!("Redemption {redemption} called off"),
         Event::Refunded { units, repaid, .. } => {
-            format!("{units} expired units returned for {}", Amount(*repaid))
+            format!(
+                "{units} expired units returned. Refund held for collection: {}",
+                Amount(*repaid)
+            )
         }
+        Event::Collected { amount, .. } => format!("Collected {}", Amount(*amount)),
         other => format!("{other:?}"),
     }
 }

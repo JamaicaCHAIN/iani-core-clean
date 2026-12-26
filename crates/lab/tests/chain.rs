@@ -7,7 +7,7 @@ use iani_lab::{
     pow::{key_height, Algorithm, Hasher},
     wallet::{SignedTx, Wallet},
 };
-use iani_rules::{ledger::Call, ledger::Error, COIN};
+use iani_rules::{claim::Claim, ledger::Call, ledger::Error, COIN};
 use primitive_types::U256;
 
 const LATER: u64 = u64::MAX / 2;
@@ -105,12 +105,35 @@ fn rewards_wait_for_maturity() {
     grow(&mut c, &a, 10, 120);
     assert_eq!(c.state().free(&a.id()), 0);
     grow(&mut c, &b, 1, 120);
-    assert_eq!(c.state().free(&a.id()), 578_703, "the first block's reward");
+    assert_eq!(c.state().free(&a.id()), 0);
+    assert_eq!(
+        c.state().claims[&Claim::Reward(11)],
+        (a.id(), 578_703),
+        "the first block's reward"
+    );
+    let mut funded = Chain::demo_history(spec(), 11);
+    grow(&mut funded, &a, 11, 120);
+    let collect = a.call(funded.genesis(), 0, LATER, Call::Collect(Claim::Reward(12)));
+    let before = funded.state().free(&a.id());
+    let block = funded
+        .mine(
+            b.id(),
+            std::slice::from_ref(&collect),
+            funded.block(&funded.tip()).unwrap().header.time + 120,
+        )
+        .unwrap();
+    assert_eq!(block.txs.len(), 1);
+    funded.accept(block, LATER).unwrap();
+    assert_eq!(
+        funded.state().free(&a.id()),
+        before + iani_rules::emission::subsidy(2) - collect.tx.fee
+    );
+    funded.state().audit().unwrap();
 }
 
 #[test]
 fn cheating_blocks_are_refused() {
-    let mut c = Chain::new(spec());
+    let mut c = Chain::demo_history(spec(), 11);
     let (a, b) = (Wallet::insecure_named("a"), Wallet::insecure_named("b"));
     grow(&mut c, &a, 40, 120);
     let tip = c.block(&c.tip()).unwrap().header.clone();
@@ -226,7 +249,10 @@ fn most_work_wins_even_with_fewer_blocks() {
 #[test]
 fn a_reorg_undoes_payments() {
     let (a, b) = (Wallet::insecure_named("a"), Wallet::insecure_named("b"));
-    let (mut left, mut right) = (Chain::new(spec()), Chain::new(spec()));
+    let (mut left, mut right) = (
+        Chain::demo_history(spec(), 11),
+        Chain::demo_history(spec(), 11),
+    );
     for block in grow(&mut left, &a, 30, 120) {
         right.accept(block, LATER).unwrap();
     }
