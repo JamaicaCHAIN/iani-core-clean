@@ -533,7 +533,8 @@ fn first_reward_can_cover_exactly_the_fee_but_never_one_unit_more() {
         let exact = collect(tip);
         assert_eq!(sample.encoded_size(), exact.encoded_size());
         Executive::apply_extrinsic(exact).unwrap().unwrap();
-        assert!(!System::account_exists(&who));
+        assert_eq!(Balances::balance(&who), 0);
+        assert_eq!(System::account_nonce(&who), 1);
         assert!(!pallet_iani_mining::Rewards::<Runtime>::contains_key(4));
         assert_eq!(pallet_iani_mining::Fees::<Runtime>::get(), gross);
         Executive::finalize_block();
@@ -541,5 +542,148 @@ fn first_reward_can_cover_exactly_the_fee_but_never_one_unit_more() {
             Mining::unpaid(),
             (Balances::total_issuance(), Balances::total_issuance())
         );
+    });
+}
+
+/// Sends everything `from` has to `to`, less the fee.
+fn send_all(from: &Pair, to: &AccountId) -> UncheckedExtrinsic {
+    let call = RuntimeCall::Balances(pallet_balances::Call::transfer_all {
+        dest: MultiAddress::Id(to.clone()),
+        keep_alive: false,
+    });
+    sign(from, call)
+}
+
+/// The pool and the block builder must both turn this transaction away, and
+/// neither may change the books.
+fn refuse_resent(old: UncheckedExtrinsic) {
+    use sp_runtime::transaction_validity::{InvalidTransaction, TransactionSource};
+    let who = id(&person(1));
+    let books = || {
+        (
+            Balances::balance(&who),
+            System::account_nonce(&who),
+            pallet_iani_mining::Fees::<Runtime>::get(),
+            pallet_iani_goods::Payouts::<Runtime>::iter().collect::<Vec<_>>(),
+        )
+    };
+    let before = books();
+    let stale = InvalidTransaction::Stale.into();
+    let pool =
+        Executive::validate_transaction(TransactionSource::External, old.clone(), Hash::zero());
+    assert_eq!(pool, Err(stale));
+    assert_eq!(Executive::apply_extrinsic(old), Err(stale));
+    assert_eq!(books(), before);
+}
+
+/// Lists a meal. Half its price goes to the seller's record at each sale.
+fn shop(seller: &Pair, price: u128) -> UncheckedExtrinsic {
+    let listing = Listing {
+        symbol: b"JERK".to_vec(),
+        redeems_for: b"One quarter jerk chicken".to_vec(),
+        price,
+        upfront_bps: 5_000,
+        max_units: 10,
+        expires_at: 1_000,
+    };
+    sign(seller, for_node(&Call::CreateGoods(listing)))
+}
+
+/// Blocks 1 to 7, mined in turn by `a` and `b`, leaving block 8 open.
+fn mine_for(a: &Pair, b: &Pair) {
+    for height in 1..=7 {
+        open_block(height, mined_by(&id(if height % 2 == 1 { a } else { b })));
+        Executive::finalize_block();
+    }
+    open_block(8, mined_by(&id(b)));
+}
+
+#[test]
+fn an_emptied_account_never_accepts_an_old_transaction_again() {
+    network().execute_with(|| {
+        let (seller, buyer) = (person(1), person(2));
+        let (who, friend) = (id(&seller), id(&person(3)));
+        let run = |xt: UncheckedExtrinsic| Executive::apply_extrinsic(xt).unwrap().unwrap();
+        let claim = |who: &Pair, claim| sign(who, for_node(&Call::Collect(claim)));
+        let buy = || for_node(&Call::BuyGoods { goods: 0, units: 1 });
+        mine_for(&seller, &buyer);
+
+        run(claim(&buyer, Claim::Reward(5)));
+        run(claim(&buyer, Claim::Reward(7)));
+        run(claim(&seller, Claim::Reward(4)));
+        run(shop(&seller, 600_000));
+        run(sign(&buyer, buy()));
+        let old_collect = claim(&seller, Claim::Seller(0));
+        run(old_collect.clone());
+        let old_payment = send_all(&seller, &friend);
+        run(old_payment.clone());
+        assert_eq!(Balances::balance(&who), 0);
+        let count = System::account_nonce(&who);
+        assert_eq!(count, 4);
+
+        // Emptied, then owed and paid again by a new sale.
+        refuse_resent(old_collect.clone());
+        run(sign(&buyer, buy()));
+        refuse_resent(old_collect.clone());
+        run(sign(
+            &buyer,
+            for_node(&Call::Transfer {
+                to: who.clone().into(),
+                amount: 300_000,
+            }),
+        ));
+        refuse_resent(old_collect);
+        refuse_resent(old_payment);
+
+        // The owner still collects the new sale, and only once.
+        assert_eq!(System::account_nonce(&who), count);
+        let new_collect = claim(&seller, Claim::Seller(0));
+        run(new_collect.clone());
+        assert!(Balances::balance(&who) > 300_000);
+        refuse_resent(new_collect);
+    });
+}
+
+#[test]
+fn a_collection_that_only_pays_its_fee_still_counts() {
+    use frame_support::dispatch::GetDispatchInfo;
+    network().execute_with(|| {
+        let (seller, buyer) = (person(1), person(2));
+        let who = id(&seller);
+        let run = |xt: UncheckedExtrinsic| Executive::apply_extrinsic(xt).unwrap().unwrap();
+        let buy = || sign(&buyer, for_node(&Call::BuyGoods { goods: 0, units: 1 }));
+        mine_for(&seller, &buyer);
+        run(sign(&buyer, for_node(&Call::Collect(Claim::Reward(5)))));
+        run(sign(&buyer, for_node(&Call::Collect(Claim::Reward(7)))));
+        run(sign(&seller, for_node(&Call::Collect(Claim::Reward(4)))));
+        run(shop(&seller, 600_000));
+        run(send_all(&seller, &id(&person(3))));
+        run(buy());
+
+        // A tip that takes the whole record leaves the seller nothing.
+        let count = System::account_nonce(&who);
+        let held = pallet_iani_goods::Payouts::<Runtime>::get(Claim::Seller(0))
+            .unwrap()
+            .1;
+        let collect = |tip| {
+            sign_with(
+                &seller,
+                for_node(&Call::Collect(Claim::Seller(0))),
+                count,
+                tip,
+            )
+        };
+        let sample = collect(held);
+        let fee = iani_runtime::TransactionPayment::compute_fee(
+            sample.encoded_size() as u32,
+            &sample.get_dispatch_info(),
+            0,
+        );
+        let old = collect(held - fee);
+        run(old.clone());
+        assert_eq!(Balances::balance(&who), 0);
+        assert_eq!(System::account_nonce(&who), count + 1);
+        run(buy());
+        refuse_resent(old);
     });
 }
