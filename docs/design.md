@@ -379,7 +379,7 @@ Without it, a seller is only a key, and anyone can type any name into a listing.
 
 - It does not prove a right to a name. Somebody can register a business's name before the business does, and no administrator can take it back. A buyer still has to compare the number, or scan the shop's own code.
 - It is not registration as a company, and it gives nobody a legal right.
-- It does not check a website, a licence or an owner. An application can compare a website that shows the organization's number. Other facts can be checked through Midnight (section 11.6).
+- It does not check a website, a licence or an owner. An application can compare a website that shows the organization's number. The chain itself never asks for papers.
 
 ## 6. Accounts, transactions and fees
 
@@ -592,19 +592,6 @@ A proof shows that a rule was met. It cannot show that the issuer told the truth
 - Back up private data separately from the wallet key. Losing it can make a proof impossible.
 - Use existing audited tools.
 - Say plainly what still leaks. Timing, network addresses and repeated use of one account can link activity.
-
-### 11.6 Checked facts about an organization
-
-An organization (section 5.6) may want to show that a fact was checked, such as "this is a registered company", without publishing its papers or its owner's name (**Proposed**, after the first claim above).
-
-1. A checker looks at the papers off the chain and gives the owner a signed credential privately.
-2. The owner proves on Midnight that a named checker confirmed the fact, and when.
-3. The organization's key on IANI signs its Midnight identity. The Midnight side names the network and the organization's number. An application checks that each names the other.
-
-Nothing crosses between the networks, so this needs no bridge, and IANI's rules never read Midnight. An organization works without it.
-
-- A valid proof shows who signed a credential, not that the signer can be trusted [[81]](#references). Each application chooses which checkers it shows, and shows the checker's name and the date. Who could be a checker is part of open question I.
-- Midnight's identity and credential packages are drafts made for its earlier ledger, and in December 2026 could not be used on its current networks [[81]](#references). This waits for versions that can.
 
 ## 12. Infrastructure sovereignty
 
@@ -937,4 +924,3 @@ Links were consulted in December 2026. Cited projects are precedents, not endors
 73. [Bitcoin Core 31.1, `net.cpp`: DNS seeds, fixed seeds, saved peers and port mapping](https://github.com/bitcoin/bitcoin/blob/v31.1/src/net.cpp)
 74. [Bitcoin Core, how the built-in seeds are made](https://github.com/bitcoin/bitcoin/blob/master/contrib/seeds/README.md)
 80. [ENS, registering a .eth name](https://docs.ens.domains/registry/eth)
-81. [Midnight, identity](https://docs.midnight.network/concepts/identity)
