@@ -52,6 +52,7 @@ Numbers missing from the list belonged to decisions that were withdrawn.
 | 45 | Coins stay on Orchard's Halo 2 proofs. Apps may use Groth16, each with its own verifying key. | Chosen by the owner on December 26, 2026. Groth16 would make a private payment about 45% lighter, so about 400 would fit in a block instead of 220. But it needs a secret setup, and on a private network nobody could see coins made with a leaked one. For an app, only that app's funds are at risk. |
 | 46 | A contract's code can be up to 1 MiB. It was 24,576 bytes in the 2024 paper. | Agreed by the owner on December 26, 2026. Contracts in Rust are larger: a small stall built with CosmWasm's library came to 175,298 bytes before shrinking. |
 | 47 | Contracts are written in Rust and run on PolkaVM, through the Polkadot SDK's `pallet-revive`. | Chosen by the owner on December 26, 2026, after a trial, in place of the WebAssembly layer they first asked for. It already works with the node's SDK version, and a second version of the rules in Haskell agreed with it. The trial's WebAssembly engine was about 10 times slower at large sums. |
+| 48 | Contract calls can go 25 deep. It was 1,024 in the 2024 paper. | Agreed by the owner on December 26, 2026. It is the limit built into the chosen engine. |
 
 ## Open
 

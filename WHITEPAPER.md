@@ -1161,7 +1161,7 @@ Smart contracts are written in Rust and compiled to RISC-V machine code, which r
 struct ContractSpecifications {
     uint32_t maxGasLimit  = 10000000;   // maximum gas per contract
     uint32_t maxCodeSize  = 1048576;    // bytes, 1 MiB
-    uint16_t maxCallDepth = 1024;       // call stack depth
+    uint16_t maxCallDepth = 25;         // call stack depth
 
     enum ContractTypes {
         STANDARD,
@@ -1545,7 +1545,7 @@ data Effect
 -- If any part fails, all of it does.
 call :: Outside -> Integer -> Caller -> ContractId -> Amount -> Message -> Ledger -> Maybe Ledger
 call o depth who c amount msg l = do
-  guard (depth < 1024)
+  guard (depth < 25)
   k <- Map.lookup c (contracts l)
   let total = funds k + amount
   (store', effects) <- execute o (code k) (Input who amount msg (height l) total) (store k)

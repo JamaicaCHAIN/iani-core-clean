@@ -358,7 +358,7 @@ data Effect
 -- If any part fails, all of it does.
 call :: Outside -> Integer -> Caller -> ContractId -> Amount -> Message -> Ledger -> Maybe Ledger
 call o depth who c amount msg l = do
-  guard (depth < 1024)
+  guard (depth < 25)
   k <- Map.lookup c (contracts l)
   let total = funds k + amount
   (store', effects) <- execute o (code k) (Input who amount msg (height l) total) (store k)
