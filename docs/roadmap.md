@@ -84,7 +84,7 @@ Exit: Someone outside the project writes, tests and deploys a contract with the 
 
 ### contracts — Smart contracts
 Depends on: node
-- `M:spike:chain` Choose the WebAssembly engine (question Q in [decisions.md](decisions.md#open)).
+- `M:spike:chain` Hold contracts on PolkaVM to the shape in the specification (question Q in [decisions.md](decisions.md#open)).
 - `L:feature:chain` Deploy and call contracts, with fees in IANI, the limits in the design and separate accounting for each contract.
 - `M:test:sec` Try to create coins, pay out more than was put in, and stop the network from inside a contract.
 

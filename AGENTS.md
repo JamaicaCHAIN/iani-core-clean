@@ -19,7 +19,7 @@ If the code, the whitepaper and the design document disagree, say so in your pul
 - IANI is the native coin. It comes only from mining, and its price floats.
 - Payments are to be fully private: sender, receiver and amount. This is decided but not built, and today's test networks use public accounts. Don't describe IANI as private in anything a user of a test network sees.
 - Goods tokens are claims on everyday things such as jerk chicken or apples, with IANI locked behind each unit.
-- Apps and smart contracts are built on IANI itself with Sovereignty, its own development kit. Contracts are Rust compiled to WebAssembly. Which engine runs them is an open question: don't settle it on your own.
+- Apps and smart contracts are built on IANI itself with Sovereignty, its own development kit. Contracts are Rust, and run on PolkaVM.
 
 ## What this project is not
 

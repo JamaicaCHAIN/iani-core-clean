@@ -1155,7 +1155,7 @@ These are the core actions. There is no action that mints, seizes, pauses or cha
 
 ### 7.4 Smart Contract Specifications
 
-Smart contracts are written in Rust and compiled to WebAssembly. They are deployed and called with Sovereignty (3.5.5), and stay within these limits:
+Smart contracts are written in Rust and compiled to RISC-V machine code, which runs in PolkaVM, a small virtual machine. They are deployed and called with Sovereignty (3.5.5), and stay within these limits:
 
 ```cpp
 struct ContractSpecifications {
@@ -1520,7 +1520,7 @@ The small functions `hold`, `give`, `takeFrom` and `putGoods` add to or take fro
 
 #### 7.5.6 Smart Contracts
 
-Contracts are written in Rust and compiled to WebAssembly. To the ledger, a contract is a function. It is given a message and its own saved state, and returns its new state and a list of things it asks for:
+Contracts are written in Rust and compiled to RISC-V machine code, which runs in PolkaVM. To the ledger, a contract is a function. It is given a message and its own saved state, and returns its new state and a list of things it asks for:
 
 ```haskell
 data Caller = Person Key | Program ContractId
@@ -1568,7 +1568,7 @@ Four things follow from this shape:
 - **A contract cannot be interrupted.** Its new state is saved before anything it asked for is done, so nobody can call back into it halfway through.
 - **It touches only its own.** It sees what is in `Input` and nothing else, and it can pay out only what it holds.
 - **It is all or nothing.** If one call in a chain of calls fails, all of them are undone.
-- **It gives the same answer everywhere.** The WebAssembly it may use has no floating point, clock, randomness, files, network or threads.
+- **It gives the same answer everywhere.** The machine it runs in has no floating point, clock, randomness, files, network or threads.
 
 `execute` stops with `Nothing` when the gas runs out.
 
@@ -1799,7 +1799,7 @@ The test of sovereignty is not whether the network can make its founders wealthy
 - Zcash Protocol Specification. https://zips.z.cash/protocol/protocol.pdf
 - Groth, J. (2016). "On the Size of Pairing-Based Non-interactive Arguments." https://eprint.iacr.org/2016/260
 - Knispel, A. et al. (2024). "Formal Specification of the Cardano Blockchain Ledger, Mechanized in Agda." https://doi.org/10.4230/OASIcs.FMBC.2024.2
-- WebAssembly Specification. https://webassembly.github.io/spec/
+- PolkaVM, a virtual machine based on RISC-V. https://github.com/paritytech/polkavm
 
 **Cultural Preservation**
 

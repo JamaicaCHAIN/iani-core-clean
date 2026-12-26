@@ -462,7 +462,7 @@ It is programmatic. Wallet providers, developers and apps already on the chain c
 - **Upgrades** belong to a single contract. One that can be changed or paused says so, and waits at least 7 days before a change takes effect.
 - **Repairs happen in the contract.** The chain does not reverse history for one.
 
-Contracts are written in Rust and compiled to WebAssembly. A contract is a function from its state and a message to its new state and a list of requests. The network saves the new state first and carries out the requests after, so nobody can call back into a contract halfway through. Its state and the IANI it holds are public. People pay into it from private coins, and what it pays out is held until collected. Section 7.5.6 of the whitepaper has the exact rules. The choice of engine is question Q in [decisions.md](decisions.md#open).
+Contracts are written in Rust and compiled to RISC-V machine code, which runs in PolkaVM. A contract is a function from its state and a message to its new state and a list of requests. The network saves the new state first and carries out the requests after, so nobody can call back into a contract halfway through. Its state and the IANI it holds are public. People pay into it from private coins, and what it pays out is held until collected. Section 7.5.6 of the whitepaper has the exact rules. How Sovereignty holds contracts to this is question Q in [decisions.md](decisions.md#open).
 
 ### 10.4 What people can build
 
