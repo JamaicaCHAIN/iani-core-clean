@@ -372,11 +372,6 @@ fn refused_collections_leave_the_entire_runtime_unchanged() {
             Executive::finalize_block();
         }
         open_block(6, mined_by(&id(&owner)));
-        // Simulate past earnings for both signers so a bad claim cannot
-        // be rejected just because the signer has no fee balance.
-        for (who, opens) in [(&owner, 4), (&other, 5)] {
-            Goods::collect(RuntimeOrigin::signed(id(who)), Claim::Reward(opens)).unwrap();
-        }
         let collect = |who: &Pair, opens| sign(who, for_node(&Call::Collect(Claim::Reward(opens))));
         let refuse = |who: &Pair, opens| {
             let before = sp_io::storage::root(sp_runtime::StateVersion::V1);
@@ -394,6 +389,13 @@ fn refused_collections_leave_the_entire_runtime_unchanged() {
             assert!(checked.apply::<Runtime>(&info, len).is_err());
             assert_eq!(sp_io::storage::root(sp_runtime::StateVersion::V1), before);
         };
+        // A mature reward alone cannot fund the normal signed fee.
+        refuse(&owner, 4);
+        // Simulate past earnings for both signers so a bad claim cannot
+        // be rejected just because the signer has no fee balance.
+        for (who, opens) in [(&owner, 4), (&other, 5)] {
+            Goods::collect(RuntimeOrigin::signed(id(who)), Claim::Reward(opens)).unwrap();
+        }
         refuse(&owner, 7);
         refuse(&other, 6);
         let issued = Balances::total_issuance();

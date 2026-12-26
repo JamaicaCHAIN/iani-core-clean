@@ -30,6 +30,21 @@ fn collect_once(s: &mut State, who: AccountId, claim: Claim, amount: u128) {
 }
 
 #[test]
+fn an_open_reward_is_not_a_fee_balance() {
+    let mut s = State::default();
+    mine(&mut s, 2);
+    assert_eq!(
+        send(&mut s, MINER, Call::Collect(Claim::Reward(2))),
+        Err(Error::InsufficientFunds)
+    );
+    assert_eq!(
+        s.claims[&Claim::Reward(2)],
+        (MINER, iani_rules::emission::subsidy(1))
+    );
+    s.audit().unwrap();
+}
+
+#[test]
 fn opening_is_not_payment_and_fees_are_held_too() {
     let mut s = funded();
     let tx = Tx {

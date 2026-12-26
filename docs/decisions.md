@@ -41,6 +41,14 @@ Each one can still change before a public network exists. After that, changing a
 | 31 | LIGNUM is a separate product with its own closed-source repository. IANI stays open source, and publishes the bytes a wallet must produce. | Chosen by the owner on December 25, 2026, to keep the wallet and the network apart. |
 | 35 | JamExplorer is written in Haskell. It works out every balance and goods token from the blocks with the rules in `model/`, and compares them with the node's. | Chosen by the owner on December 25, 2026, so that Haskell runs as part of IANI and not only in tests. An explorer that repeats what a node says cannot notice a node that is wrong. The chain does not depend on it. |
 
+### Decision 29 on public accounts
+
+Runtime 2 implements the holding and ownership checks with existing public accounts. The lab demo and comparison tests simulate a short history of earlier public reward payments to fund normal fees. A fresh network has no such history. Do not launch it until the owner resolves the first fee.
+
+- Should collection pay the normal fee from the amount, as the whitepaper says and the design proposes? What happens when the amount cannot cover it?
+- Should held amounts ever lapse, and should a wallet collect separately or in batches?
+- How should one-time keys and private output proofs replace the visible public owner and destination? How should a failed private purchase return the price less fees when the public purchase never debits the price on failure?
+
 ## Open
 
 | # | Question | Needed by |

@@ -109,7 +109,7 @@ block w (stands, e) =
             ( [ ("Found", time (moment e))
               , ("Miner", person (foundBy e))
               , ("New IANI", iani' (earned e))
-              , ("Fees, paid to the miner", iani' (feesPaid e))
+              , ("Fees included in the reward", iani' (feesPaid e))
               , ("The reward opens at", "block " <> number' (at e + maturity (rules (setup w))))
               ]
                 ++ [("Blocks after it", number' (top w - at e)) | stands]

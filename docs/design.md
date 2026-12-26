@@ -370,6 +370,20 @@ What this changes and costs:
 - **The node.** The Polkadot SDK's account, nonce and fee modules no longer fit payments. Mining, difficulty and fork choice do not change.
 - **What still leaks.** Internet addresses, timing, fees and public goods actions.
 
+**Public accounts in runtime 2** (part of decision 29). The private design below still needs private coins. On public accounts, the miner named by the block owns its reward and fees. The opening block is the mined height plus the network's existing wait (100 on the candidate network, 10 in the lab preset). Opening makes collection possible. It does not credit the account.
+
+The buyer pays the full price into goods escrow. A listing's seller can collect the upfront share and the backing released at handover together. Returning expired units moves their backing to a separate refund for the returning holder. These amounts open immediately. The public account and amount are visible. Each successful collection consumes one record and transfers its full value to the signing account.
+
+| Reference for `collect` | Where to find it |
+|---|---|
+| Reward opening block | `Mining.Rewards` by opening height |
+| Seller's listing number | `Goods.Payouts` by seller proceeds reference |
+| Listing number and cumulative units refunded just after this return | `Goods.Payouts` by refund reference |
+
+Count free IANI, outstanding backing and uncollected amounts exactly once. The mining pot backs the reward records. Goods escrow backs both the outstanding units and the seller and refund records. Moving between these categories leaves issuance unchanged.
+
+**Launch blocker.** The existing signed transaction fee needs a funded account. On a fresh network no one can afford the first collection. Section 2.1.3 says to deduct it from the amount, but that is still marked Proposed below. No special fee rule is active. Unavailable collections are rejected before fees and nonce changes. A failed public purchase never transfers its price, so there is no price to hold. The ordinary node fee for a dispatched failure still applies. See [decision 29](decisions.md) for the remaining questions.
+
 **Held until collected** (**Decided**, not built). A private coin needs a proof made for its receiver. The chain cannot make one for a seller who is offline or a holder it does not know, so it records an amount, a key and the first block in which it can be collected. The owner later sends `collect`, which moves the amount into the private pool as a coin of theirs.
 
 | What | Held under | Can be collected |

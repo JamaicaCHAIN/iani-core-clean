@@ -26,6 +26,8 @@ The Rust runs random blocks and writes down each transaction, whether it was acc
 
 A failure prints its seed. `model/check.sh <seed> 1` repeats it, with a "Barely tested" complaint at the end if that one run agrees.
 
+The trace starts with empty historical blocks that pay matured rewards as version 1 did. This gives the signers previously mined IANI for ordinary fees. The random blocks then use explicit collection. Both sides check every outstanding reward, seller balance and individual refund in addition to the spendable balances. The history is a test fixture. It cannot fund a fresh network.
+
 ## When they disagree
 
 One of them has a bug, or the written rule is unclear. Decide from the written rule which is wrong. Never copy one into the other to make the check pass: two copies of one mistake agree perfectly.
