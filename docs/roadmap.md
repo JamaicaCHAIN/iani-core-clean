@@ -71,6 +71,10 @@ Depends on: wallet
 - `L:feature:web` Map of sellers who opted in. Searching never sends or stores an exact location.
 - `M:feature:web` Quests: visit three sellers, unlock a sponsored meal.
 
+### organizations — Names for sellers
+Depends on: node
+- `M:feature:money` Register, renew and close an organization, with its deposit and seller keys, in Rust and Haskell.
+
 ## M5 — Public testnet
 Goal: People across Jamaica run it without us.
 Exit: 60 days of public operation, the last 30 without a critical fault; at least 20 independent miners in five parishes.
