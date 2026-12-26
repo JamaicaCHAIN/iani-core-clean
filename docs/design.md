@@ -382,7 +382,7 @@ The buyer pays the full price into goods escrow. A listing's seller can collect 
 
 Count free IANI, outstanding backing and uncollected amounts exactly once. The mining pot backs the reward records. Goods escrow backs both the outstanding units and the seller and refund records. Moving between these categories leaves issuance unchanged.
 
-**Collection fees (Built, decision 38).** Section 2.1.3 lets the first miner collect with an empty account. Only the owner can collect an open record. The pool requires the current nonce and checks the record and fee before admission. Transactions compete for the same record and the same account nonce. The runtime checks again before dispatch. A refusal leaves the record, balance and nonce unchanged.
+**Collection fees (Built, decision 43).** Section 2.1.3 lets the first miner collect with an empty account. Only the owner can collect an open record. The pool requires the current nonce and checks the record and fee before admission. Transactions compete for the same record and the same account nonce. The runtime checks again before dispatch. A refusal leaves the record, balance and nonce unchanged.
 
 **Proposed consequence for small amounts.** If the record holds less than the fee, it stays held even when the owner has spendable IANI. There is no expiry, rounding or minimum payout. An amount exactly equal to the fee pays the miner and leaves zero for the owner. Seller proceeds can grow as more sales or handovers accrue. An individual reward or refund below the fee cannot be collected on its own at that fee.
 
