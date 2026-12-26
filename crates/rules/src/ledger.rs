@@ -4,7 +4,7 @@ use alloc::{collections::BTreeMap, vec::Vec};
 use codec::{Decode, Encode};
 
 use crate::{
-    emission,
+    claim::{Claim, accrue}, emission,
     goods::{Goods, GoodsId, Listing, Redemption, RedemptionId, Refused},
     AccountId,
 };
@@ -49,6 +49,7 @@ pub enum Call {
         goods: GoodsId,
         units: u64,
     },
+    Collect(Claim),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Encode, Decode)]
@@ -94,6 +95,7 @@ pub enum Error {
     ZeroAmount,
     UnknownGoods,
     UnknownRedemption,
+    Unavailable,
     Overflow,
     Goods(Refused),
 }
@@ -110,8 +112,7 @@ pub struct State {
     /// All IANI ever created.
     pub issued: u128,
     pub accounts: BTreeMap<AccountId, Account>,
-    /// Miner rewards not yet spendable, by the height that unlocks them.
-    pub immature: BTreeMap<u64, (AccountId, u128)>,
+    pub claims: BTreeMap<Claim, (AccountId, u128)>,
     pub goods: BTreeMap<GoodsId, Goods>,
     pub holdings: BTreeMap<(GoodsId, AccountId), u64>,
     pub redemptions: BTreeMap<RedemptionId, Redemption>,
@@ -142,10 +143,8 @@ impl State {
         author: AccountId,
         txs: impl IntoIterator<Item = &'a Tx>,
     ) -> Result<(), Error> {
-        self.height += 1;
-        if let Some((who, amount)) = self.immature.remove(&self.height) {
-            self.credit(&who, amount);
-        }
+        self.height = self.height.checked_add(1).ok_or(Error::Overflow)?;
+        let opens = self.height.checked_add(p.maturity).ok_or(Error::Overflow)?;
         let mut fees = 0u128;
         for tx in txs {
             self.apply_tx(p, chain, tx)?;
@@ -153,8 +152,10 @@ impl State {
         }
         let subsidy = emission::subsidy(self.height);
         self.issued += subsidy;
-        self.immature
-            .insert(self.height + p.maturity, (author, subsidy + fees));
+        let amount = subsidy.checked_add(fees).ok_or(Error::Overflow)?;
+        if amount > 0 {
+            self.claims.insert(Claim::Reward(opens), (author, amount));
+        }
         Ok(())
     }
 
@@ -173,6 +174,7 @@ impl State {
         if tx.fee < tx.min_fee() {
             return Err(Error::FeeTooLow);
         }
+        let next_nonce = tx.nonce.checked_add(1).ok_or(Error::Overflow)?;
         let spendable = self
             .free(&tx.from)
             .checked_sub(tx.fee)
@@ -182,7 +184,7 @@ impl State {
 
         let sender = self.accounts.entry(tx.from).or_default();
         sender.free -= tx.fee;
-        sender.nonce += 1;
+        sender.nonce = next_nonce;
         Ok(())
     }
 
@@ -218,10 +220,10 @@ impl State {
                 if sale.cost > spendable {
                     return Err(Error::InsufficientFunds);
                 }
-                *g = after;
-                let issuer = g.issuer;
+                let issuer = after.issuer;
+                self.hold(Claim::Seller(*goods), issuer, sale.upfront)?;
+                self.goods.insert(*goods, after);
                 self.debit(&from, sale.cost);
-                self.credit(&issuer, sale.upfront);
                 self.add_units(*goods, from, *units);
             }
             Call::TransferGoods { goods, to, units } => {
@@ -246,10 +248,12 @@ impl State {
                     .redemptions
                     .get(redemption)
                     .ok_or(Error::UnknownRedemption)?;
-                let g = self.goods.get_mut(&r.goods).ok_or(Error::UnknownGoods)?;
+                let item = r.goods;
+                let mut g = self.goods.get(&item).ok_or(Error::UnknownGoods)?.clone();
                 let owed = g.fulfil(&from, r.units)?;
+                self.hold(Claim::Seller(item), from, owed)?;
+                self.goods.insert(item, g);
                 self.redemptions.remove(redemption);
-                self.credit(&from, owed);
             }
             Call::Cancel { redemption } => {
                 let r = self
@@ -264,14 +268,34 @@ impl State {
             }
             Call::Refund { goods, units } => {
                 let held = self.units(*goods, &from);
-                let g = self.goods.get_mut(goods).ok_or(Error::UnknownGoods)?;
+                let mut g = self.goods.get(goods).ok_or(Error::UnknownGoods)?.clone();
                 if *units > held {
                     return Err(Error::InsufficientUnits);
                 }
                 let owed = g.refund(self.height, *units)?;
+                self.hold(Claim::Refund(*goods,g.refunded), from, owed)?;
+                self.goods.insert(*goods, g);
                 self.take_units(*goods, from, *units)?;
-                self.credit(&from, owed);
             }
+            Call::Collect(claim) => {
+                let amount = self.collectible(*claim, from)?;
+                self.free(&from).checked_add(amount).ok_or(Error::Overflow)?;
+                self.claims.remove(claim);
+                self.credit(&from, amount);
+            }
+        }
+        Ok(())
+    }
+
+    fn collectible(&self, claim: Claim, who: AccountId) -> Result<u128, Error> {
+        self.claims.get(&claim).filter(|(owner,_)| *owner == who && claim.open(self.height))
+            .map(|(_,amount)| *amount).ok_or(Error::Unavailable)
+    }
+
+    fn hold(&mut self, claim: Claim, owner: AccountId, amount: u128) -> Result<(), Error> {
+        if amount > 0 {
+            let old = self.claims.get(&claim).map_or(0, |(_,n)| *n);
+            self.claims.insert(claim, (owner, accrue(old,amount).ok_or(Error::Overflow)?));
         }
         Ok(())
     }
@@ -311,9 +335,9 @@ impl State {
     /// Recounts everything from scratch and names the first rule that is broken.
     pub fn audit(&self) -> Result<(), &'static str> {
         let free: u128 = self.accounts.values().map(|a| a.free).sum();
-        let immature: u128 = self.immature.values().map(|(_, v)| v).sum();
+        let waiting: u128 = self.claims.values().map(|(_, v)| v).sum();
         let escrow: u128 = self.goods.values().map(|g| g.escrow).sum();
-        if free + immature + escrow != self.issued {
+        if free + waiting + escrow != self.issued {
             return Err("IANI was created or lost outside block rewards");
         }
         if self.issued != emission::issued_through(self.height) {

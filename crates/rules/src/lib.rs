@@ -10,6 +10,7 @@
 extern crate alloc;
 
 pub mod asert;
+pub mod claim;
 pub mod emission;
 pub mod goods;
 pub mod ledger;

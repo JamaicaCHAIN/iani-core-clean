@@ -205,9 +205,6 @@ impl Chain {
         let mut included: Vec<SignedTx> = Vec::new();
         let mut trial = self.state.clone();
         trial.height += 1;
-        if let Some((who, amount)) = trial.immature.get(&trial.height).copied() {
-            trial.accounts.entry(who).or_default().free += amount;
-        }
         // Leave room for the header and the length of the list.
         let mut size = 1_024;
         for signed in pool {

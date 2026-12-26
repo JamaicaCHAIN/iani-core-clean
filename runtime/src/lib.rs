@@ -80,10 +80,10 @@ pub const VERSION: RuntimeVersion = RuntimeVersion {
     spec_name: alloc::borrow::Cow::Borrowed("iani"),
     impl_name: alloc::borrow::Cow::Borrowed("iani"),
     authoring_version: 1,
-    spec_version: 1,
+    spec_version: 2,
     impl_version: 1,
     apis: RUNTIME_API_VERSIONS,
-    transaction_version: 1,
+    transaction_version: 2,
     system_version: 1,
 };
 
@@ -227,7 +227,14 @@ impl pallet_iani_mining::Config for Runtime {
     type Currency = Balances;
 }
 
+impl pallet_iani_goods::Rewards<AccountId> for Runtime {
+    fn collect(who: &AccountId, opens: u64) -> Result<u128, sp_runtime::DispatchError> {
+        Mining::collect(who, opens)
+    }
+}
+
 impl pallet_iani_goods::Config for Runtime {
+    type Mining = Runtime;
     type Currency = Balances;
 }
 
