@@ -21,9 +21,14 @@ struct Cli {
     #[arg(long, value_name = "ADDRESS", value_parser = AccountId::from_ss58check)]
     mine: Option<AccountId>,
 
-    /// CPU threads to mine with. Each uses about 256 MB of memory.
+    /// CPU threads to mine with. Each uses a 256 MiB cache in light mode.
     #[arg(long, default_value_t = 1, requires = "mine")]
     threads: u8,
+
+    /// Mine with a shared 2,080 MiB RandomX dataset and 256 MiB cache.
+    /// Falls back to light mode if the dataset cannot be created.
+    #[arg(long, requires = "mine")]
+    fast_mode: bool,
 
     /// Ask this domain name for nodes to join, if this node has too few. Can be repeated.
     #[arg(long = "dns-seed", value_name = "NAME")]
@@ -131,12 +136,33 @@ pub fn run() -> sc_cli::Result<()> {
             Ok((cmd.run(client, import_queue), task_manager))
         }),
         None => cli.create_runner(&cli.run)?.run_node_until_exit(|config| {
-            let mining = cli.mine.map(|account| (account, cli.threads));
+            let mining = cli.mine.map(|account| service::MiningConfig {
+                account,
+                threads: cli.threads,
+                fast_mode: cli.fast_mode,
+            });
             async move {
                 service::new_full(config, mining, cli.dns_seeds, cli.open_port)
                     .await
                     .map_err(sc_cli::Error::Service)
             }
         }),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn fast_mode_requires_mining_and_is_opt_in() {
+        let err = Cli::try_parse_from(["iani-node", "--fast-mode"]).unwrap_err();
+        assert_eq!(err.kind(), clap::error::ErrorKind::MissingRequiredArgument);
+
+        let address = AccountId::from([1u8; 32]).to_ss58check();
+        let light = Cli::try_parse_from(["iani-node", "--mine", &address]).unwrap();
+        assert!(!light.fast_mode);
+        let fast = Cli::try_parse_from(["iani-node", "--mine", &address, "--fast-mode"]).unwrap();
+        assert!(fast.fast_mode);
     }
 }

@@ -17,7 +17,11 @@ It prints its identity (`12D3Koo...`) as it starts. On a second computer, add th
   --bootnodes /ip4/FIRST_COMPUTER_IP/tcp/30333/ws/p2p/FIRST_COMPUTER_IDENTITY
 ```
 
-Leave out `--mine` for a node that only checks blocks. Each mining thread uses about 256 MB of memory.
+Leave out `--mine` for a node that only checks blocks. By default each mining thread uses its own 256 MiB RandomX cache. Block checking always uses a separate 256 MiB cache in light mode.
+
+For fast mining, add `--fast-mode` to the same command as `--mine`. The mining threads share one 2,080 MiB dataset and its 256 MiB cache for the current RandomX key. Allow extra memory for each thread and for the rest of the node. When the key changes, threads finishing old work can briefly keep the old dataset in memory too.
+
+If RandomX reports that it cannot create the dataset, the node warns once and the miners continue in light mode with the shared cache. If it cannot create the cache, the affected mining thread logs an error and stops.
 
 ## Finding other nodes
 
