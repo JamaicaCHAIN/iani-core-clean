@@ -16,7 +16,7 @@ pub enum Algorithm {
 /// Memory mode for [`Algorithm::RandomX`].
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Mode {
-    /// 256 MiB cache per hasher. Default; always used to check blocks.
+    /// 256 MiB cache per context. The default, always used to check blocks.
     #[default]
     Light,
     /// Full ~2 GiB dataset shared across hashers built from the same context.
@@ -87,8 +87,7 @@ impl Backend for RealBackend {
     }
 
     fn alloc_dataset(&self, cache: &Self::Cache) -> Result<Self::Dataset, RandomXError> {
-        let flags = RandomXFlag::get_recommended_flags();
-        RandomXDataset::new(flags, cache.0.clone(), 0).map(SharedDataset)
+        RandomXDataset::new(RandomXFlag::FLAG_DEFAULT, cache.0.clone(), 0).map(SharedDataset)
     }
 
     fn light_vm(&self, cache: &Self::Cache) -> Result<Self::Vm, RandomXError> {
@@ -176,8 +175,8 @@ impl<B: Backend> ContextInner<B> {
             if let Some(current) = state.current.as_ref().filter(|c| c.key() == key) {
                 return Ok(current.clone());
             }
-            // Drop the previous dataset or cache before allocating the next one
-            // so peak memory does not hold two datasets here at the same time.
+            // Release our reference first. VMs still finishing the old key
+            // keep its memory alive until they switch keys or exit.
             state.current = None;
 
             let cache = self.backend.alloc_cache(key)?;
@@ -362,6 +361,24 @@ mod tests {
     }
 
     #[test]
+    fn light_mode_never_allocates_a_dataset() {
+        assert_eq!(Mode::default(), Mode::Light);
+        let backend = MockBackend::new();
+        let ctx = Arc::new(ContextInner::new(
+            backend.clone(),
+            Algorithm::RandomX,
+            Mode::Light,
+        ));
+        let mut h = mock_hasher(&ctx);
+        for key in [[1; 32], [2; 32]] {
+            h.hash(&key, b"input").unwrap();
+        }
+        assert_eq!(backend.stats.light_vms.load(Ordering::SeqCst), 2);
+        assert_eq!(backend.stats.fast_vms.load(Ordering::SeqCst), 0);
+        assert_eq!(backend.stats.dataset_allocs.load(Ordering::SeqCst), 0);
+    }
+
+    #[test]
     fn fast_mode_shares_one_dataset_across_threads_and_key_changes() {
         let backend = MockBackend::new();
         let ctx = Arc::new(ContextInner::new(
@@ -435,6 +452,7 @@ mod tests {
         let out_a2 = h2.hash(&key_a, b"input").unwrap();
         assert_eq!(out_a1, out_a2);
         assert_eq!(fallback_calls.load(Ordering::SeqCst), 1);
+        assert_eq!(backend.stats.cache_allocs.load(Ordering::SeqCst), 1);
 
         // Once fallen back, subsequent key changes stay in light mode without repeating dataset failures.
         let out_b = h1.hash(&key_b, b"input").unwrap();

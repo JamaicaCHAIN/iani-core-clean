@@ -21,11 +21,11 @@ struct Cli {
     #[arg(long, value_name = "ADDRESS", value_parser = AccountId::from_ss58check)]
     mine: Option<AccountId>,
 
-    /// CPU threads to mine with. Each uses about 256 MiB in light mode, or shares one ~2 GiB dataset with `--fast-mode`.
+    /// CPU threads to mine with. Each uses a 256 MiB cache in light mode.
     #[arg(long, default_value_t = 1, requires = "mine")]
     threads: u8,
 
-    /// Use RandomX fast mode for mining (~2 GiB shared dataset instead of 256 MiB per thread).
+    /// Mine with a shared 2,080 MiB RandomX dataset and 256 MiB cache.
     /// Falls back to light mode if the dataset cannot be created.
     #[arg(long, requires = "mine")]
     fast_mode: bool,
@@ -147,5 +147,22 @@ pub fn run() -> sc_cli::Result<()> {
                     .map_err(sc_cli::Error::Service)
             }
         }),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn fast_mode_requires_mining_and_is_opt_in() {
+        let err = Cli::try_parse_from(["iani-node", "--fast-mode"]).unwrap_err();
+        assert_eq!(err.kind(), clap::error::ErrorKind::MissingRequiredArgument);
+
+        let address = AccountId::from([1u8; 32]).to_ss58check();
+        let light = Cli::try_parse_from(["iani-node", "--mine", &address]).unwrap();
+        assert!(!light.fast_mode);
+        let fast = Cli::try_parse_from(["iani-node", "--mine", &address, "--fast-mode"]).unwrap();
+        assert!(fast.fast_mode);
     }
 }

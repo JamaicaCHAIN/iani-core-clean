@@ -15,13 +15,20 @@ pub fn start<L>(handle: MiningHandle<Block, RandomX, L>, pow: RandomX, threads: 
 where
     L: JustificationSyncLink<Block> + 'static,
 {
-    let hashers = HasherContext::new(Algorithm::RandomX, mode).on_fallback(|err| {
-        log::warn!(
-            "RandomX fast mode could not create the ~2 GiB dataset ({err}); falling back to light mode (256 MiB per thread)"
-        );
+    // Keep the usual independent light miners. Only fast mode needs
+    // coordination across threads, including a single fallback warning.
+    let shared = (mode == Mode::Fast).then(|| {
+        HasherContext::new(Algorithm::RandomX, Mode::Fast).on_fallback(|err| {
+            log::warn!(
+                "RandomX could not create the 2,080 MiB dataset ({err}). Falling back to light mode with a shared 256 MiB cache."
+            );
+        })
     });
     for index in 0..threads {
-        let (handle, pow, hashers) = (handle.clone(), pow.clone(), hashers.clone());
+        let (handle, pow) = (handle.clone(), pow.clone());
+        let hashers = shared
+            .clone()
+            .unwrap_or_else(|| HasherContext::new(Algorithm::RandomX, Mode::Light));
         thread::Builder::new()
             .name(format!("miner-{index}"))
             .spawn(move || mine(&handle, &pow, &hashers, index))

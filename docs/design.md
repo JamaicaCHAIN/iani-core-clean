@@ -159,7 +159,7 @@ On the networked node, a block header carries the parent hash, height, state roo
 
 RandomX is designed around what general-purpose processors do well. Miners can use a fast mode needing about 2,080 MiB of shared memory, while nodes can verify in a light mode using 256 MiB. Both give the same result [[2]](#references). This keeps a household desktop useful. It does not make every CPU equal, make mining profitable or rule out specialised hardware forever.
 
-The node defaults to light mode for mining and opts into fast mode with `--fast-mode` (**Built**), sharing one dataset across mining threads and falling back to light mode if the dataset cannot be created. Block verification always stays in light mode.
+The node defaults to light mode for mining and opts into fast mode with `--fast-mode` (**Built**), sharing one dataset and its 256 MiB cache across mining threads for each key. If the dataset cannot be created, mining falls back to light mode. Block verification always stays in light mode.
 
 ### 3.3 Difficulty
 
