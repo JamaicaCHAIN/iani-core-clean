@@ -8,7 +8,7 @@ You need:
 - CMake
 - A C++ compiler, because RandomX is written in C++
 - Python 3, only for `tools/reference.py`
-- [GHC](https://www.haskell.org/ghcup/), the Haskell compiler, only for `model/check.sh`
+- [GHC](https://www.haskell.org/ghcup/), the Haskell compiler, only for `model/check.sh` and [JamExplorer](../explorer/README.md)
 
 | System | Compiler and CMake |
 |---|---|
@@ -55,3 +55,5 @@ SKIP_WASM_BUILD=1 cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo build --release --locked -p iani-node
 cargo test --release --locked -p iani-runtime -p iani-node
 ```
+
+If you changed `runtime/`, `pallets/`, `explorer/` or `model/Rules.hs`, also run `explorer/check.sh`. It needs the Haskell libraries in [explorer/README.md](../explorer/README.md).
