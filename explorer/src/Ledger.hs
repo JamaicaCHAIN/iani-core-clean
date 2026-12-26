@@ -23,6 +23,7 @@ import Data.ByteString (ByteString)
 import qualified Data.ByteString.Char8 as C
 import Data.List ((\\))
 import qualified Data.Map.Strict as Map
+import qualified Data.Set as Set
 import Data.Map.Strict (Map)
 
 import Hash
@@ -88,6 +89,8 @@ readGenesis first = do
 knownCost :: Integer -> Sent -> Maybe Amount
 knownCost size t = case t of
   Signed _ _ _ asked limited -> (\n -> charged reading + charged (checking + n + (if limited then 98000 else 0))) <$> work asked
+  -- An order pays what a transaction of 170 bytes would, whatever its size.
+  Ordered {} -> Just (100 * 170 + charged (108157000 + 124515 * 170) + charged 1300000000)
   _ -> Just 0
   where
     charged = (`div` 10000)
@@ -129,6 +132,12 @@ runTx :: Network -> Books -> Sent -> Integer -> Amount -> Either String (Books, 
 runTx net books tx size cost = case tx of
   SetTime _ -> Right (books, (0, Done))
   Unsigned -> Right (books, (0, Failed []))
+  -- The node only lets an order into a block if it works.
+  Ordered who number end wanted -> case untimely books order ++ objections net books who cost wanted of
+    [] -> Right (perform books order, (cost, Done))
+    why -> Left ("An order by " ++ toAddress who ++ " cannot be redeemed: " ++ show why ++ ".")
+    where
+      order = Tx {network = genesis net, from = who, counter = number, fee = cost, validUntil = end, action = wanted}
   Signed me counted extra asked _
     | counted /= counterOf books me -> Left ("Transaction " ++ show counted ++ " of " ++ toAddress me ++ " is out of order.")
     -- A fee may not empty the account.
@@ -175,6 +184,7 @@ storage setup b =
       ++ [(place "Goods" "Redemptions" <> hashed (putU64 i), order o) | (i, o) <- Map.toList (orders b)]
       ++ [(place "Goods" "NextGoods", putU64 n) | n <- [toInteger (Map.size (goods b))], n > 0]
       ++ [(place "Goods" "NextRedemption", putU64 (nextOrder b)) | nextOrder b > 0]
+      ++ [(place "Goods" "UsedOrders" <> hashed (putU64 end) <> blake2_128 used <> used, B.empty) | (who, n, end) <- Set.toList (redeemed b), let used = who <> putU64 n]
   where
     hashed key = twox64 key <> key
     waiting = sum (map snd (Map.elems (rewards b)))
@@ -208,6 +218,7 @@ prefixes =
   , place "Goods" "Redemptions"
   , place "Goods" "NextGoods"
   , place "Goods" "NextRedemption"
+  , place "Goods" "UsedOrders"
   ]
 
 place :: String -> String -> ByteString

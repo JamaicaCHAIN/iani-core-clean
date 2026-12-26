@@ -23,6 +23,8 @@ import Data.ByteString.Char8 (ByteString)
 import qualified Data.ByteString as Bytes (unpack)
 import qualified Data.Map.Strict as Map
 import Data.Map.Strict (Map)
+import qualified Data.Set as Set
+import Data.Set (Set)
 
 type Person = ByteString
 type Height = Integer
@@ -76,7 +78,11 @@ data Action
   | HandOver OrderId
   | Cancel OrderId
   | Refund ListingId Units
+  | Redeem ListingId Units Person -- ^ One scan at the counter. Names the seller.
 
+-- | A 'Redeem' is an order its holder signed, whoever sends it. So 'from' is
+-- the holder, 'counter' is a number the holder made up, and 'validUntil' is the
+-- last block the order is good for.
 data Tx = Tx
   { network :: ByteString
   , from :: Person
@@ -95,11 +101,12 @@ data Books = Books
   , held :: Map (ListingId, Person) Units
   , orders :: Map OrderId Order
   , nextOrder :: OrderId
+  , redeemed :: Set (Person, Integer, Height) -- ^ Used orders that could be sent again.
   }
 
 -- | Before the first block nothing exists, not even one coin.
 empty :: Books
-empty = Books 0 Map.empty Map.empty Map.empty Map.empty Map.empty Map.empty 0
+empty = Books 0 Map.empty Map.empty Map.empty Map.empty Map.empty Map.empty 0 Set.empty
 
 coinsOf :: Books -> Person -> Amount
 coinsOf books who = Map.findWithDefault 0 who (coins books)
@@ -191,6 +198,7 @@ minimumFee tx = 100 * (id32 + id32 + u64 + u128 + u64 + 1 + body (action tx))
     body (HandOver _) = u64
     body (Cancel _) = u64
     body (Refund _ _) = u64 + u64
+    body (Redeem _ _ _) = u64 + u64 + id32
     -- Text carries its length in front, in one byte below 64 and two above.
     text s = toInteger (B.length s) + (if B.length s < 64 then 1 else 2)
     id32 = 32
@@ -216,6 +224,10 @@ data Refusal
   | ListingNotExpired
   | NotYours
   | TooEarly
+  | OrderOver
+  | OrderTooLong
+  | OrderUsed
+  | FeeNotCovered -- ^ The locked IANI is less than the fee.
   deriving (Bounded, Enum, Eq, Ord, Read, Show)
 
 -- | Every rule the transaction breaks. It is allowed when there are none.
@@ -223,24 +235,37 @@ refusals :: Network -> Books -> Tx -> [Refusal]
 refusals net books tx =
   concat
     [ [WrongNetwork | network tx /= genesis net]
-    , [WrongCounter | counter tx /= counterOf books me]
-    , [TxExpired | now > validUntil tx]
     , [FeeTooLow | fee tx < minimumFee tx]
-    , objections net books me (fee tx) (action tx)
+    , untimely books tx
+    , objections net books (from tx) (fee tx) (action tx)
     ]
+
+-- | What is wrong with when a transaction was sent, whatever it asks for.
+untimely :: Books -> Tx -> [Refusal]
+untimely books tx = case action tx of
+  -- An order costs its holder nothing and leaves their counter alone.
+  Redeem _ _ _ ->
+    [OrderOver | now > validUntil tx]
+      ++ [OrderTooLong | validUntil tx - now > 10]
+      ++ [OrderUsed | usedOrder tx `Set.member` redeemed books]
+  _ ->
+    [WrongCounter | counter tx /= counterOf books (from tx)]
+      ++ [TxExpired | now > validUntil tx]
   where
-    me = from tx
     now = height books
 
 -- | Every reason a person cannot do something now, if they must also have
--- @spare@ left over for a fee.
+-- @spare@ left over for a fee. For an order, the locked IANI must cover it.
 objections :: Network -> Books -> Person -> Amount -> Action -> [Refusal]
 objections net books me spare wanted =
-  [NotEnoughCoins | cost + spare > coinsOf books me]
-    ++ [TooBig | cost >= 2 ^ (128 :: Int)]
-    ++ broken
+  affordable ++ broken
   where
     now = height books
+
+    affordable = case wanted of
+      Redeem _ _ _ -> []
+      _ -> [NotEnoughCoins | cost + spare > coinsOf books me] ++ [TooBig | tooBig cost]
+    tooBig amount = amount >= 2 ^ (128 :: Int)
 
     cost = case wanted of
       Pay _ amount -> amount
@@ -266,6 +291,13 @@ objections net books me spare wanted =
           ++ [TooEarly | me /= seller g, now < presentedAt o + patience net])
       Refund item n -> nonzero n ++ mine item n ++ onListing item (\g ->
         [ListingNotExpired | now <= expiresAt (listing g)])
+      -- Presenting and handing over in one step, so the rules of both hold.
+      Redeem item n to -> nonzero n ++ mine item n ++ onListing item (\g ->
+        let owed = n * backing (listing g)
+         in [ListingExpired | now > expiresAt (listing g)]
+              ++ [NotYours | to /= seller g]
+              ++ [FeeNotCovered | owed < spare]
+              ++ [TooBig | tooBig owed])
 
     nonzero n = [Zero | n == 0]
     mine item n = [NotEnoughUnits | n > unitsOf books item me]
@@ -274,11 +306,21 @@ objections net books me spare wanted =
       Nothing -> [UnknownOrder]
       Just o -> check o (goods books Map.! orderOf o)
 
+-- | What makes two orders the same order.
+-- Unwritten: a number is only used up together with its holder and last block.
+usedOrder :: Tx -> (Person, Integer, Height)
+usedOrder tx = (from tx, counter tx, validUntil tx)
+
 -- What is done ---------------------------------------------------------------
 
 -- | Carries out a transaction that 'refusals' allows, and takes its fee.
 perform :: Books -> Tx -> Books
-perform books tx = act (from tx) (action tx) (charge (from tx) (fee tx) books)
+perform books tx = case action tx of
+  -- The seller is paid what was locked, less the fee.
+  Redeem _ _ to ->
+    let done = act (from tx) (action tx) books
+     in done {coins = give to (negate (fee tx)) (coins done), redeemed = Set.insert (usedOrder tx) (redeemed books)}
+  _ -> act (from tx) (action tx) (charge (from tx) (fee tx) books)
 
 -- | Takes a fee and counts one more transaction.
 charge :: Person -> Amount -> Books -> Books
@@ -322,6 +364,12 @@ act me wanted b = case wanted of
           . count item g {refunded = refunded g + n}
           . hand item me (-n)
           $ b
+  Redeem item n to ->
+    let g = goods b Map.! item
+     in move [(to, n * backing (listing g))]
+          . count item g {handedOver = handedOver g + n}
+          . hand item me (-n)
+          $ b
   where
     move payments x = x {coins = foldr (uncurry give) (coins x) payments}
     hand item who n x = x {held = give (item, who) n (held x)}
@@ -337,7 +385,8 @@ give who n = Map.alter (\old -> nonZero (maybe n (+ n) old)) who
 
 -- Blocks ---------------------------------------------------------------------
 
--- | Starts the next block. A reward that matures now can be spent in it.
+-- | Starts the next block. A reward that matures now can be spent in it, and
+-- used orders that have run out are forgotten.
 open :: Books -> Books
 open books = case Map.lookup now (rewards books) of
   Nothing -> next
@@ -345,7 +394,7 @@ open books = case Map.lookup now (rewards books) of
     next {coins = give who amount (coins next), rewards = Map.delete now (rewards next)}
   where
     now = height books + 1
-    next = books {height = now}
+    next = books {height = now, redeemed = Set.filter (\(_, _, end) -> end >= now) (redeemed books)}
 
 -- | Ends the block: the miner is owed the new coins and every fee.
 seal :: Network -> Person -> Amount -> Books -> Books

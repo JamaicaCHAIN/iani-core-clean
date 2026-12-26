@@ -97,7 +97,7 @@ blocks w older =
     row e = [blockLink (at e), time (moment e), number' (people' e), person (foundBy e), iani' (earned e + feesPaid e)]
     more = if start > 25 then el "p" (link ("/?from=" ++ show (start - 25)) "Older blocks") else ""
     gone r = [[number' (at e), link ("/block/" ++ hex (name e)) (short (hex (name e))), number' (people' e), number' (noticedAt r) <> " blocks"] | e <- reverse (lost r)]
-    people' e = length [() | s <- inside e, Signed {} <- [tx s]]
+    people' e = length [() | s <- inside e, someone (tx s)]
 
 block :: World -> (Bool, Entry) -> Builder
 block w (stands, e) =
@@ -119,7 +119,14 @@ block w (stands, e) =
       )
     <> el "section" (el "h2" "Transactions" <> (if null signed then el "p" "None." else mconcat signed))
   where
-    signed = [transaction w stands (at e, i) s | (i, s) <- zip [0 ..] (inside e), Signed {} <- [tx s]]
+    signed = [transaction w stands (at e, i) s | (i, s) <- zip [0 ..] (inside e), someone (tx s)]
+
+-- | Whether a person is behind it, and not only the chain.
+someone :: Sent -> Bool
+someone t = case t of
+  Signed {} -> True
+  Ordered {} -> True
+  _ -> False
 
 -- | One transaction, in words. Those of a replaced block do not link to
 -- listings, whose numbers may since have gone to something else.
@@ -131,9 +138,14 @@ transaction w stands (h, i) s = case tx s of
         <> (case ended s of
               Done -> ""
               Failed why -> el' "p" "class=\"bad\"" ("It failed, so only the fee was paid. " <> reasons asked why))
-        <> el' "p" "class=\"soft\"" ("Fee " <> iani' (cost s) <> (if extra > 0 then ", with a tip of " <> iani' extra else "") <> ". Number " <> number' n <> " from this account. " <> (if stands then link ("/block/" ++ show h ++ "#tx" ++ show i) ("Block " <> number' h) <> ". " else "") <> code (hex (txName s)))
+        <> el' "p" "class=\"soft\"" ("Fee " <> iani' (cost s) <> (if extra > 0 then ", with a tip of " <> iani' extra else "") <> ". Number " <> number' n <> " from this account. " <> where')
+  Ordered who n end (Redeem k units to) ->
+    el' "article" ("id=\"tx" ++ show i ++ "\"") $
+      el "p" (person who <> " redeemed " <> number' units <> " of " <> item k <> " with " <> person to <> " in one step")
+        <> el' "p" "class=\"soft\"" ("Fee " <> iani' (cost s) <> ", out of the locked IANI. Order " <> number' n <> ", good until block " <> number' end <> ". " <> where')
   _ -> ""
   where
+    where' = (if stands then link ("/block/" ++ show h ++ "#tx" ++ show i) ("Block " <> number' h) <> ". " else "") <> code (hex (txName s))
     current = goods (books (now w))
     item k = case Map.lookup k current of
       Just g | stands -> listingLink k g
@@ -150,6 +162,7 @@ transaction w stands (h, i) s = case tx s of
         HandOver o -> did "handed over" "hand over" <> " order " <> number' o <> of'
         Cancel o -> did "cancelled" "cancel" <> " order " <> number' o <> of'
         Refund k n -> did "took back" "take back" <> " the locked IANI for " <> number' n <> " expired units of " <> item k
+        Redeem k n _ -> did "redeemed" "redeem" <> " " <> number' n <> " of " <> item k
       PayAndStay _ to amount -> did "paid" "pay" <> " " <> iani' amount <> " to " <> person to
       PayAll _ to _ -> did "paid" "pay" <> " everything to " <> person to
       PayNobody _ -> did "paid" "pay" <> " something that is not an account"
@@ -178,6 +191,10 @@ reason why = case why of
   ListingNotExpired -> "The listing had not expired yet."
   NotYours -> "It belonged to someone else."
   TooEarly -> "The seller still had time to answer."
+  OrderOver -> "The order came too late."
+  OrderTooLong -> "The order was good for too long."
+  OrderUsed -> "The order had already been used."
+  FeeNotCovered -> "The locked IANI did not cover the fee."
 
 account :: World -> Person -> Builder
 account w who =

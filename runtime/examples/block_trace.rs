@@ -8,7 +8,10 @@ use std::io::{self, BufWriter, Write};
 
 use codec::Encode;
 use frame_support::{dispatch::GetDispatchInfo, storage::storage_prefix};
-use iani_rules::{goods::Listing, ledger::Params};
+use iani_rules::{
+    goods::{Listing, Order},
+    ledger::Params,
+};
 use iani_runtime::{
     AccountId, Executive, Goods, Hash, Header, Mining, Runtime, RuntimeCall, RuntimeGenesisConfig,
     SignedPayload, System, TransactionPayment, TxExtension, UncheckedExtrinsic,
@@ -95,7 +98,15 @@ fn sign(from: &Key, call: RuntimeCall, nonce: u32, tip: u128, height: u32) -> Un
     } else {
         Era::mortal(64, u64::from(height) - 1)
     };
-    let extension: TxExtension = (
+    let extension = extension(era, nonce, tip);
+    let payload = SignedPayload::new(call.clone(), extension.clone()).unwrap();
+    let signature = payload.using_encoded(|bytes| from.sign(bytes));
+    UncheckedExtrinsic::new_signed(call, MultiAddress::Id(from.id()), signature, extension)
+}
+
+fn extension(era: Era, nonce: u32, tip: u128) -> TxExtension {
+    (
+        frame_system::AuthorizeCall::new(),
         frame_system::CheckNonZeroSender::new(),
         frame_system::CheckSpecVersion::new(),
         frame_system::CheckTxVersion::new(),
@@ -104,10 +115,62 @@ fn sign(from: &Key, call: RuntimeCall, nonce: u32, tip: u128, height: u32) -> Un
         frame_system::CheckNonce::from(nonce),
         frame_system::CheckWeight::new(),
         pallet_transaction_payment::ChargeTransactionPayment::from(tip),
-    );
-    let payload = SignedPayload::new(call.clone(), extension.clone()).unwrap();
-    let signature = payload.using_encoded(|bytes| from.sign(bytes));
-    UncheckedExtrinsic::new_signed(call, MultiAddress::Id(from.id()), signature, extension)
+    )
+}
+
+/// An order to redeem in one step, always with a good signature, because the
+/// explorer does not check those. Sometimes one that was made before.
+fn random_order(
+    dice: &mut Dice,
+    people: &[Key],
+    height: u32,
+    made: &mut Vec<Order<AccountId>>,
+) -> UncheckedExtrinsic {
+    let held: Vec<_> = pallet_iani_goods::Holdings::<Runtime>::iter().collect();
+    let order = if dice.roll(4) == 0 && !made.is_empty() {
+        let recent = dice.roll(made.len().min(4) as u64) as usize;
+        made[made.len() - 1 - recent].clone()
+    } else {
+        let (goods, holder, units) = if dice.roll(8) > 0 && !held.is_empty() {
+            let (goods, who, n) = held[dice.roll(held.len() as u64) as usize].clone();
+            // Now and then one more than they have, or none.
+            (goods, who, dice.roll(n + 2))
+        } else {
+            let who = people[dice.roll(4) as usize].id();
+            (dice.roll(8), who, 1 + dice.roll(3))
+        };
+        let seller = match pallet_iani_goods::Goods::<Runtime>::get(goods) {
+            Some(g) if dice.roll(8) > 0 => g.issuer,
+            _ => people[dice.roll(4) as usize].id(),
+        };
+        Order {
+            goods,
+            units,
+            holder,
+            seller,
+            number: dice.roll(3),
+            // From one block too late to one block too long.
+            last_block: u64::from(height) - 1 + dice.roll(13),
+        }
+    };
+    made.push(order.clone());
+    let genesis = System::block_hash(0);
+    let signature = people
+        .iter()
+        .find(|p| p.id() == order.holder)
+        .map(|p| p.sign(&order.message(genesis.as_ref())))
+        .expect("only these people hold units");
+    // Whoever sends it can fill these in as they like. None of them counts.
+    let era = if dice.roll(2) == 0 {
+        Era::Immortal
+    } else {
+        Era::mortal(64, u64::from(height) - 1)
+    };
+    let extension = extension(era, dice.roll(100) as u32, u128::from(dice.roll(100_000)));
+    UncheckedExtrinsic::new_transaction(
+        RuntimeCall::Goods(G::redeem { order, signature }),
+        extension,
+    )
 }
 
 /// Usually something that could work, since blind guesses nearly always fail.
@@ -234,7 +297,7 @@ fn description(dice: &mut Dice) -> Vec<u8> {
 
 /// Every record under the pallets the explorer works out.
 fn write_storage(out: &mut impl Write) -> io::Result<()> {
-    let places: [(&[u8], &[u8]); 11] = [
+    let places: [(&[u8], &[u8]); 12] = [
         (b"System", b"Account"),
         (b"System", b"LastRuntimeUpgrade"),
         (b"Balances", b"TotalIssuance"),
@@ -246,6 +309,7 @@ fn write_storage(out: &mut impl Write) -> io::Result<()> {
         (b"Goods", b"Redemptions"),
         (b"Goods", b"NextGoods"),
         (b"Goods", b"NextRedemption"),
+        (b"Goods", b"UsedOrders"),
     ];
     for (pallet, item) in places {
         let prefix = storage_prefix(pallet, item);
@@ -278,6 +342,7 @@ fn main() -> io::Result<()> {
     for seed in first..first + runs {
         let mut dice = Dice(seed.wrapping_mul(0x9e37_79b9_7f4a_7c15) | 1);
         let people = people();
+        let mut made = Vec::new();
         writeln!(out, "network {seed}")?;
         genesis().execute_with(|| -> io::Result<()> {
             write_storage(&mut out)?;
@@ -299,7 +364,7 @@ fn main() -> io::Result<()> {
                     pallet_timestamp::Call::set { now },
                 ));
                 let mut offered = vec![time];
-                for _ in 0..=dice.roll(10) {
+                for _ in 0..=dice.roll(18) {
                     if let Some(xt) = offered.pop() {
                         let bytes = xt.encode();
                         let before = pallet_iani_mining::Fees::<Runtime>::get();
@@ -312,6 +377,10 @@ fn main() -> io::Result<()> {
                             }
                             Err(_) => writeln!(out, "kept-out {}", hex(&bytes))?,
                         }
+                    }
+                    if dice.roll(6) == 0 {
+                        offered.push(random_order(&mut dice, &people, height, &mut made));
+                        continue;
                     }
                     let (from, mut call) = random_call(&mut dice, &people, height);
                     let nonce = System::account_nonce(people[from].id());

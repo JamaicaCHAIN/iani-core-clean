@@ -171,12 +171,15 @@ concerns b t = case t of
     HandOver o -> orderOf <$> Map.lookup o (orders b)
     Cancel o -> orderOf <$> Map.lookup o (orders b)
     Refund item _ -> Just item
+    Redeem item _ _ -> Just item
+  Ordered _ _ _ (Redeem item _ _) -> Just item
   _ -> Nothing
 
 -- | Whose page a transaction belongs on.
 people :: Books -> Sent -> [Person]
 people b t = case t of
   Signed me _ _ asked _ -> me : filter (/= me) (others asked)
+  Ordered who _ _ (Redeem _ _ to) -> who : filter (/= who) [to]
   _ -> []
   where
     others asked = case asked of

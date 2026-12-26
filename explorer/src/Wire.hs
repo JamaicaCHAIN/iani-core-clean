@@ -44,6 +44,14 @@ data Sent
       , wanted :: Wanted
       , expires :: Bool -- ^ Whether it was only valid for a while.
       }
+  | -- | An order its holder signed, to redeem units in one step. Nobody signs
+    -- or pays for the transaction that carries it.
+    Ordered
+      { orderedBy :: Person
+      , orderNumber :: Integer
+      , lastBlock :: Integer
+      , asks :: Action
+      }
   | -- | Allowed by the format, but with nobody behind it, so it can do nothing.
     Unsigned
 
@@ -70,22 +78,53 @@ readTx = decode $ do
   case version of
     0x84 -> do
       from <- account >>= maybe (fail "a sender is not an account") pure
-      scheme <- getWord8
-      size' <- case scheme of
-        0 -> pure 64
-        1 -> pure 64
-        2 -> pure 65
-        _ -> fail "an unknown kind of signature"
-      skip size'
-      era <- getWord8
-      unless (era == 0) $ skip 1
-      Signed from <$> compact <*> compact <*> call <*> pure (era /= 0)
+      signature
+      brief <- limited
+      Signed from <$> compact <*> compact <*> call <*> pure brief
+    -- Without a sender, but with the same extras as a signed one. The node only
+    -- lets one of these into a block if it carries a good order.
+    0x45 -> do
+      extras <- getWord8
+      unless (extras == 0) $ fail "an unknown kind of transaction"
+      _ <- limited
+      _ <- compact
+      _ <- compact
+      place <- (,) <$> getWord8 <*> getWord8
+      case place of
+        (5, 7) -> order <* signature
+        _ -> Unsigned <$ getRemainingLazyByteString
     _ | version .&. 0x7f `elem` [4, 5], not (testBit version 7), version < 0x40 -> do
       place <- (,) <$> getWord8 <*> getWord8
       case place of
         (1, 0) -> SetTime <$> compact
         _ -> pure Unsigned
     _ -> Unsigned <$ getRemainingLazyByteString
+
+signature :: Get ()
+signature = do
+  scheme <- getWord8
+  case scheme of
+    0 -> skip 64
+    1 -> skip 64
+    2 -> skip 65
+    _ -> fail "an unknown kind of signature"
+
+-- | Whether a transaction is only valid for a while.
+limited :: Get Bool
+limited = do
+  era <- getWord8
+  unless (era == 0) $ skip 1
+  pure (era /= 0)
+
+order :: Get Sent
+order = do
+  item <- u64
+  units <- u64
+  who <- getByteString 32
+  to <- getByteString 32
+  number <- u64
+  end <- u64
+  pure (Ordered who number end (Redeem item units to))
 
 call :: Get Wanted
 call = do

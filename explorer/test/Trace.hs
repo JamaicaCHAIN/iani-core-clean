@@ -78,7 +78,7 @@ step r line = case map B.unpack (B.words line) of
       unless (null differs) $
         stop (unlines ("Records differ." : [hex k ++ "\n  Rust:    " ++ show (hex <$> Map.lookup k theirs) ++ "\n  Haskell: " ++ show (hex <$> Map.lookup k expected) | k <- differs]))
       let seen = [(kind t ++ (if ok then " worked" else " failed"), 1) | (t, (_, _, ok)) <- zipped]
-      pure r {books = after, tally = Map.unionWith (+) (tally r) (Map.fromListWith (+) (("blocks", 1) : ("kept out", length (out r)) : seen))}
+      pure r {books = after, tally = Map.unionWith (+) (tally r) (Map.fromListWith (+) (("blocks", 1) : ("kept out", length (out r)) : [("order kept out", 1) | (_, raw) <- out r, Right (Ordered {}) <- [readTx raw]] ++ seen))}
 
 kind :: Sent -> String
 kind t = case t of
@@ -88,6 +88,7 @@ kind t = case t of
     PayAll at _ _ -> show at
     PayNobody _ -> "pay nobody"
     Refused _ -> "refused call"
+  Ordered {} -> "order"
   SetTime _ -> "time"
   Unsigned -> "unsigned"
 
@@ -95,7 +96,7 @@ finish :: Map String Int -> IO ()
 finish seen = do
   mapM_ (\(what, n) -> putStrLn (what ++ ": " ++ show n)) (Map.toList seen)
   let calls = [(2, 0), (2, 3), (2, 4)] ++ [(5, i) | i <- [0 .. 6]] :: [(Int, Int)]
-      expected = ["kept out", "pay nobody failed", "refused call failed"] ++ [show c ++ end | c <- calls, end <- [" worked", " failed"], (c, end) /= ((2, 4), " failed")]
+      expected = ["kept out", "pay nobody failed", "refused call failed", "order worked", "order kept out"] ++ [show c ++ end | c <- calls, end <- [" worked", " failed"], (c, end) /= ((2, 4), " failed")]
       rare = [e | e <- expected, maybe True (< 20) (Map.lookup e seen)]
   when (isNothing (Map.lookup "blocks" seen)) $ die "No blocks."
   unless (null rare) $ die ("Barely tested: " ++ show rare)
