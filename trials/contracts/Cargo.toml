@@ -1,0 +1,8 @@
+[workspace]
+resolver = "2"
+members = ["runtime", "node"]
+
+[profile.dev]
+opt-level = 1
+[profile.dev.package."*"]
+opt-level = 3

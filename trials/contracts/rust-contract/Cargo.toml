@@ -1,0 +1,22 @@
+[package]
+name = "work"
+description = "Trial only: the Work contract from Tricks.sol, written in Rust"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[target.'cfg(target_arch = "riscv64")'.dependencies]
+pallet-revive-uapi = { version = "=0.16.0", default-features = false }
+polkavm-derive = "0.38.0"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+
+[workspace]
